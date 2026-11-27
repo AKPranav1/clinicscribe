@@ -3,17 +3,18 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
-import { createApp } from "../apps/server/src/app";
+import { createApp, type AppOptions } from "../apps/server/src/app";
 
 const apps: FastifyInstance[] = [],
   dirs: string[] = [];
-async function setup() {
+async function setup(extra: Partial<AppOptions> = {}) {
   const dir = await mkdtemp(join(tmpdir(), "cs-api-"));
   dirs.push(dir);
   const app = await createApp({
     mode: "demo",
     dataFile: join(dir, "db.json"),
     webOrigin: "http://127.0.0.1:3000",
+    ...extra,
   });
   apps.push(app);
   return app;
@@ -206,5 +207,85 @@ describe("authenticated clinical API", () => {
       payload: { revision: save.json().revision },
     });
     expect(again.statusCode).toBe(409);
+  });
+  it("explains why a sample cannot be loaded for an unsupported language", async () => {
+    const app = await setup(),
+      cookie = await session(app),
+      headers = { cookie };
+    const d = (
+      await app.inject({
+        method: "POST",
+        url: "/consultations",
+        headers,
+        payload: {
+          patientId: "pt-meera",
+          consent: true,
+          language: "ml-IN",
+          noteLanguage: "en-IN",
+          sourceMode: "sample",
+        },
+      })
+    ).json();
+    const res = await app.inject({
+      method: "POST",
+      url: `/consultations/${d.id}/sample`,
+      headers,
+      payload: { revision: 1, language: "ml-IN" },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().message).toContain("No sample conversation");
+  });
+  it("tells the doctor when local AI is unreachable instead of a generic failure", async () => {
+    const app = await setup({
+        extractionProvider: "ollama",
+        ollamaUrl: "http://127.0.0.1:9",
+      }),
+      cookie = await session(app),
+      headers = { cookie };
+    const d = (
+      await app.inject({
+        method: "POST",
+        url: "/consultations",
+        headers,
+        payload: {
+          patientId: "pt-meera",
+          consent: true,
+          language: "en-IN",
+          noteLanguage: "en-IN",
+          sourceMode: "manual",
+        },
+      })
+    ).json();
+    const saved = await app.inject({
+      method: "PATCH",
+      url: `/drafts/${d.id}`,
+      headers,
+      payload: {
+        revision: 1,
+        patch: {
+          transcript: [
+            {
+              id: "m1",
+              sequence: 0,
+              startMs: 0,
+              endMs: 0,
+              text: "Headache for two days.",
+              languageCode: "en-IN",
+              speakerId: null,
+              speakerRole: "patient",
+              final: true,
+            },
+          ],
+        },
+      },
+    });
+    const res = await app.inject({
+      method: "POST",
+      url: `/consultations/${d.id}/extract`,
+      headers,
+      payload: { revision: saved.json().revision },
+    });
+    expect(res.statusCode).toBe(503);
+    expect(res.json().message).toContain("Ollama");
   });
 });

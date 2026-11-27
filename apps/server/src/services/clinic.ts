@@ -13,14 +13,8 @@ import {
   type Visit,
 } from "@clinicscribe/contracts";
 import type { Repository } from "../repository";
-export class DomainError extends Error {
-  constructor(
-    message: string,
-    public status = 400,
-  ) {
-    super(message);
-  }
-}
+import { DomainError } from "../errors";
+export { DomainError };
 function findPatient(
   state: ClinicState,
   ctx: DoctorContext,

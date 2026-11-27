@@ -11,9 +11,13 @@ import {
   languageSchema,
   type DoctorContext,
 } from "@clinicscribe/contracts";
-import { sampleSegments } from "../../../packages/contracts/src/fixtures";
+import {
+  fixtureLanguages,
+  sampleSegments,
+} from "../../../packages/contracts/src/fixtures";
 import { FileRepository, SupabaseRepository } from "./repository";
-import { ClinicService, DomainError } from "./services/clinic";
+import { ClinicService } from "./services/clinic";
+import { DomainError, ProviderError } from "./errors";
 import { extractFixture, extractWithGemini } from "./providers/extraction";
 import { connectSpeech } from "./providers/speech";
 import { extractWithOllama } from "./providers/ollama";
@@ -105,7 +109,9 @@ export async function createApp(options: AppOptions) {
           "Invalid request. Check required fields and supported languages.",
       });
     if (error instanceof DomainError)
-      return reply.code(error.status).send({ message: error.message });
+      return reply
+        .code(error.status)
+        .send({ message: error.message, ...error.details });
     const status = (error as { statusCode?: number }).statusCode;
     return reply
       .code(status && status >= 400 && status < 500 ? status : 500)
@@ -273,6 +279,10 @@ export async function createApp(options: AppOptions) {
       throw new DomainError(
         "Samples can only be loaded into sample consultations",
       );
+    if (!fixtureLanguages.includes(input.language))
+      throw new DomainError(
+        `No sample conversation exists for this language. Samples cover: ${fixtureLanguages.join(", ")}.`,
+      );
     return service.save(ctx, id, input.revision, {
       transcript: sampleSegments(input.language),
     });
@@ -305,7 +315,7 @@ export async function createApp(options: AppOptions) {
           "AI extraction is not configured. You can still fill the form manually.",
           503,
         );
-      const note =
+      const note = await (async () =>
         draft.sourceMode === "sample"
           ? extractFixture(segments)
           : extractionProvider === "ollama"
@@ -318,7 +328,12 @@ export async function createApp(options: AppOptions) {
                 draft.noteLanguage,
                 options.geminiKey!,
                 options.geminiModel ?? "gemini-2.5-flash",
-              );
+              ))().catch((error: unknown) => {
+        if (error instanceof DomainError) throw error;
+        throw new ProviderError(
+          "The AI service failed unexpectedly. Your draft is unchanged; try again or fill the form manually.",
+        );
+      });
       return service.save(
         ctx,
         id,
