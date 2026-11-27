@@ -9,7 +9,11 @@ import {
   AlertCircle,
   FilePenLine,
 } from "lucide-react";
-import type { Draft, TranscriptSegment } from "@clinicscribe/contracts";
+import {
+  invalidateForTranscriptChange,
+  type Draft,
+  type TranscriptSegment,
+} from "@clinicscribe/contracts";
 
 export function TranscriptPanel({
   draft,
@@ -153,11 +157,12 @@ export function TranscriptPanel({
                 speakerRole: "unknown",
                 final: true,
               };
-              onChange({
-                ...draft,
-                transcript: e.target.value ? [segment] : [],
-                reviewComplete: false,
-              });
+              onChange(
+                invalidateForTranscriptChange({
+                  ...draft,
+                  transcript: e.target.value ? [segment] : [],
+                }),
+              );
             }}
           />
         </div>
@@ -196,19 +201,20 @@ export function TranscriptPanel({
                     value={s.speakerRole}
                     disabled={recording || connecting || busy}
                     onChange={(e) =>
-                      onChange({
-                        ...draft,
-                        transcript: draft.transcript.map((v) =>
-                          v.id === s.id
-                            ? {
-                                ...v,
-                                speakerRole: e.target
-                                  .value as TranscriptSegment["speakerRole"],
-                              }
-                            : v,
-                        ),
-                        reviewComplete: false,
-                      })
+                      onChange(
+                        invalidateForTranscriptChange({
+                          ...draft,
+                          transcript: draft.transcript.map((v) =>
+                            v.id === s.id
+                              ? {
+                                  ...v,
+                                  speakerRole: e.target
+                                    .value as TranscriptSegment["speakerRole"],
+                                }
+                              : v,
+                          ),
+                        }),
+                      )
                     }
                   >
                     <option value="unknown">Verify speaker</option>

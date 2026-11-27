@@ -120,6 +120,21 @@ export const draftPatchSchema = z
     unknownsAcknowledged: z.boolean().optional(),
     gapsAcknowledged: z.boolean().optional(),
     gapResolution: z.string().max(5000).optional(),
+    /**
+     * Items the doctor explicitly confirmed after their latest edit. Without
+     * this, a changed value or transcript resets review to pending on save.
+     */
+    confirmations: z
+      .object({
+        fields: z
+          .array(z.enum(fieldKeys as [FieldKey, ...FieldKey[]]))
+          .max(fieldKeys.length)
+          .optional(),
+        medications: z.array(z.string().max(100)).max(40).optional(),
+        reviewComplete: z.boolean().optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type DraftPatch = z.infer<typeof draftPatchSchema>;
@@ -265,6 +280,44 @@ export function editField(
     origin: "doctor",
     review: "pending",
     flags: [],
+  };
+}
+/** Lists what the doctor has confirmed in local state, for a draft save. */
+export function confirmationsOf(d: {
+  fields: Note["fields"];
+  medications: Medication[];
+  reviewComplete: boolean;
+}): NonNullable<DraftPatch["confirmations"]> {
+  return {
+    fields: fieldKeys.filter((k) => d.fields[k].review === "confirmed"),
+    medications: d.medications.filter((m) => m.confirmed).map((m) => m.id),
+    reviewComplete: d.reviewComplete,
+  };
+}
+/**
+ * After the transcript changes, generated values must be re-checked against
+ * it: clear their confirmation, every medication confirmation, and the
+ * overall review. Doctor-entered values are unaffected.
+ */
+export function invalidateForTranscriptChange<
+  T extends {
+    fields: Note["fields"];
+    medications: Medication[];
+    reviewComplete: boolean;
+  },
+>(d: T): T {
+  return {
+    ...d,
+    fields: Object.fromEntries(
+      fieldKeys.map((k) => [
+        k,
+        d.fields[k].origin === "doctor"
+          ? d.fields[k]
+          : { ...d.fields[k], review: "pending" },
+      ]),
+    ) as Note["fields"],
+    medications: d.medications.map((m) => ({ ...m, confirmed: false })),
+    reviewComplete: false,
   };
 }
 type ApprovalInput = {

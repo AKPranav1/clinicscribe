@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Mic, Save, Info } from "lucide-react";
 import {
   canApprove,
+  confirmationsOf,
   editField,
+  invalidateForTranscriptChange,
   fieldLabels,
   mergeTranscript,
   type Capabilities,
@@ -105,6 +107,7 @@ export function ConsultationWorkspace({
           gapsAcknowledged: d.gapsAcknowledged,
           reviewComplete: d.reviewComplete,
           unknownsAcknowledged: d.unknownsAcknowledged,
+          confirmations: confirmationsOf(d),
         },
       }),
     });
@@ -194,15 +197,16 @@ export function ConsultationWorkspace({
         url,
         {
           onSegment: (s) =>
-            change({
-              ...latest.current,
-              transcript: mergeTranscript(latest.current.transcript, {
-                ...s,
-                id: `${session}-${s.id}`,
-                sequence: offset + s.sequence,
+            change(
+              invalidateForTranscriptChange({
+                ...latest.current,
+                transcript: mergeTranscript(latest.current.transcript, {
+                  ...s,
+                  id: `${session}-${s.id}`,
+                  sequence: offset + s.sequence,
+                }),
               }),
-              reviewComplete: false,
-            }),
+            ),
           onGap: addGap,
           onLevel: setLevel,
           onStopped: () => {

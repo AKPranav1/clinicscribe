@@ -239,4 +239,63 @@ describe("clinic records", () => {
     });
     expect(changed.fields.complaint.origin).toBe("sample");
   });
+  it("keeps a confirmation the doctor made after editing, when stated explicitly", async () => {
+    const { service } = await setup();
+    const d = await service.start(doctor, {
+      patientId: "pt-meera",
+      consent: true,
+      language: "en-IN",
+      noteLanguage: "en-IN",
+      sourceMode: "manual",
+    });
+    const saved = await service.save(doctor, d.id, 1, {
+      fields: {
+        assessment: {
+          ...d.fields.assessment,
+          value: "Tension-type headache",
+          review: "confirmed",
+        },
+      },
+      reviewComplete: true,
+      confirmations: { fields: ["assessment"], reviewComplete: true },
+    });
+    expect(saved.fields.assessment.origin).toBe("doctor");
+    expect(saved.fields.assessment.review).toBe("confirmed");
+    expect(saved.reviewComplete).toBe(true);
+  });
+  it("still resets generated values when the transcript changes without confirmation", async () => {
+    const { service } = await setup();
+    const d = await service.start(doctor, {
+      patientId: "pt-meera",
+      consent: true,
+      language: "en-IN",
+      noteLanguage: "en-IN",
+      sourceMode: "manual",
+    });
+    const g = await service.save(
+      doctor,
+      d.id,
+      1,
+      { fields: { complaint: { ...d.fields.complaint, review: "confirmed" } } },
+      true,
+    );
+    const changed = await service.save(doctor, d.id, g.revision, {
+      reviewComplete: true,
+      transcript: [
+        {
+          id: "x",
+          sequence: 0,
+          startMs: 0,
+          endMs: 0,
+          text: "New text",
+          languageCode: "en-IN",
+          speakerId: null,
+          speakerRole: "unknown",
+          final: true,
+        },
+      ],
+    });
+    expect(changed.fields.complaint.review).toBe("pending");
+    expect(changed.reviewComplete).toBe(false);
+  });
 });

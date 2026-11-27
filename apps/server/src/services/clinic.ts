@@ -8,6 +8,7 @@ import {
   type DoctorContext,
   type Draft,
   type DraftPatch,
+  type FieldKey,
   type Patient,
   type StartInput,
   type Visit,
@@ -141,6 +142,8 @@ export class ClinicService {
       if (d.revision !== revision)
         throw new DomainError("Record changed. Reload before saving.", 409);
       let invalidated = false;
+      const confirmedFields = new Set(patch.confirmations?.fields ?? []),
+        confirmedMeds = new Set(patch.confirmations?.medications ?? []);
       if (patch.fields)
         for (const key of Object.keys(
           patch.fields,
@@ -154,11 +157,13 @@ export class ClinicService {
           d.fields[key].id = key;
           if (!generated) {
             if (changed) {
+              const kept =
+                confirmedFields.has(key) && field.review === "confirmed";
               Object.assign(d.fields[key], {
                 origin: "doctor",
-                review: "pending",
+                review: kept ? "confirmed" : "pending",
               });
-              invalidated = true;
+              if (!kept) invalidated = true;
             } else d.fields[key].origin = old.origin;
           }
         }
@@ -169,6 +174,7 @@ export class ClinicService {
           for (const m of d.medications) {
             const previous = old.find((p) => p.id === m.id);
             let changed = false;
+            const kept = confirmedMeds.has(m.id) && m.confirmed;
             for (const key of medicationKeys) {
               if (
                 !previous ||
@@ -177,11 +183,11 @@ export class ClinicService {
                   JSON.stringify(previous[key].evidence)
               ) {
                 m[key].origin = "doctor";
-                m[key].review = "pending";
+                if (!kept) m[key].review = "pending";
                 changed = true;
               } else m[key].origin = previous[key].origin;
             }
-            if (changed || previous?.category !== m.category) {
+            if ((changed || previous?.category !== m.category) && !kept) {
               m.confirmed = false;
               invalidated = true;
             }
@@ -200,12 +206,16 @@ export class ClinicService {
       ] as const)
         if (patch[k] !== undefined) Object.assign(d, { [k]: patch[k] });
       if (transcriptChanged) {
-        for (const f of Object.values(d.fields))
-          if (f.origin !== "doctor") f.review = "pending";
-        for (const m of d.medications) m.confirmed = false;
         invalidated = true;
+        for (const [key, f] of Object.entries(d.fields))
+          if (f.origin !== "doctor" && !confirmedFields.has(key as FieldKey)) {
+            f.review = "pending";
+          }
+        for (const m of d.medications)
+          if (!confirmedMeds.has(m.id)) m.confirmed = false;
       }
-      if (invalidated) d.reviewComplete = false;
+      if (invalidated && !patch.confirmations?.reviewComplete)
+        d.reviewComplete = false;
       if (generated && model) d.model = model;
       d.revision++;
       d.updatedAt = new Date().toISOString();
