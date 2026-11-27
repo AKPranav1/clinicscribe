@@ -227,17 +227,24 @@ export function emptyNote(): Note {
     medications: [],
   };
 }
+/**
+ * Minimum quote length, in characters. Shorter quotes ("the", "ok") match
+ * almost any segment and would establish no real provenance.
+ */
+export const MIN_EVIDENCE_CHARS = 4;
 export function validateEvidence(
   refs: EvidenceRef[],
   segments: { id: string; text: string }[],
 ): boolean {
-  return refs.every(
-    (ref) =>
-      ref.quote.trim().length > 0 &&
-      segments.some(
-        (s) => s.id === ref.segmentId && s.text.includes(ref.quote),
-      ),
-  );
+  return refs.every((ref) => {
+    const quote = ref.quote.trim();
+    const segment = segments.find((s) => s.id === ref.segmentId);
+    if (!quote || !segment || !segment.text.includes(quote)) return false;
+    // A very short segment ("No.") may be quoted only in full.
+    return (
+      [...quote].length >= MIN_EVIDENCE_CHARS || quote === segment.text.trim()
+    );
+  });
 }
 export function mergeTranscript(
   current: TranscriptSegment[],

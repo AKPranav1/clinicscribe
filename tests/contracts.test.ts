@@ -29,6 +29,24 @@ describe("clinical data boundaries", () => {
       ),
     ).toBe(true);
   });
+  it("rejects trivially short quotes that would match almost anything", () => {
+    const segments = [
+      { id: "s1", text: "The patient took the tablet." },
+      { id: "s2", text: "No." },
+    ];
+    expect(
+      validateEvidence([{ segmentId: "s1", quote: "the" }], segments),
+    ).toBe(false);
+    expect(
+      validateEvidence([{ segmentId: "s1", quote: "the tablet" }], segments),
+    ).toBe(true);
+    expect(
+      validateEvidence([{ segmentId: "s2", quote: "No." }], segments),
+    ).toBe(true);
+    expect(validateEvidence([{ segmentId: "s2", quote: "No" }], segments)).toBe(
+      false,
+    );
+  });
   it("replaces a partial transcript with its final text without duplicating it", () => {
     const partial = {
       id: "s1",
