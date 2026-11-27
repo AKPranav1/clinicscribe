@@ -97,12 +97,17 @@ for (const file of files) {
 }
 
 const summary = summarise(scores, failures.length);
-const pct = (n: number) => `${Math.round(n * 100)}%`;
+const pct = (n: number | null) =>
+  n === null ? "n/a" : `${Math.round(n * 100)}%`;
+const count = (n: number) => (scores.length ? String(n) : "n/a");
 const report = [
   `# ClinicScribe extraction evaluation`,
   ``,
   `Provider: **${provider}** · model: \`${model}\` · ${new Date().toISOString()}`,
   ``,
+  ...(scores.length
+    ? []
+    : [`**No case produced a note, so nothing was scored.**`, ``]),
   `Synthetic cases only. Scores measure agreement with the expected facts`,
   `of each case. They do not establish clinical accuracy.`,
   ``,
@@ -110,12 +115,12 @@ const report = [
   `| --- | --- |`,
   `| Cases run / failed / skipped | ${scores.length} / ${failures.length} / ${skipped.length} |`,
   `| Field accuracy | ${pct(summary.fieldAccuracy)} |`,
-  `| Invented values (should be 0) | ${summary.inventedValues} |`,
+  `| Invented values (should be 0) | ${count(summary.inventedValues)} |`,
   `| Medication recall | ${pct(summary.medicationRecall)} |`,
   `| Medication context (historical vs prescribed) | ${pct(summary.medicationCategoryAccuracy)} |`,
   `| Medication dose accuracy | ${pct(summary.medicationDoseAccuracy)} |`,
-  `| Unexpected medications | ${summary.extraMedications} |`,
-  `| Values without valid evidence (should be 0) | ${summary.unsupportedValues} |`,
+  `| Unexpected medications | ${count(summary.extraMedications)} |`,
+  `| Values without valid evidence (should be 0) | ${count(summary.unsupportedValues)} |`,
   ``,
   `## Cases`,
   ``,

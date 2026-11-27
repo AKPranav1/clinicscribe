@@ -43,3 +43,18 @@ it("rejects malformed local-model output instead of filling the form with guesse
     ),
   ).rejects.toThrow("invalid consultation note");
 });
+it("explains when a thinking model returns reasoning but no answer", async () => {
+  const transport: typeof fetch = async () =>
+    new Response(
+      JSON.stringify({ message: { content: "", thinking: "Let me think..." } }),
+      { status: 200 },
+    );
+  await expect(
+    extractWithOllama(
+      sampleSegments("en-IN"),
+      "en-IN",
+      { baseUrl: "http://127.0.0.1:11434", model: "thinker" },
+      transport,
+    ),
+  ).rejects.toThrow("only its reasoning");
+});

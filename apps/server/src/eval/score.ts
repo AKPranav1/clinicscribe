@@ -139,14 +139,15 @@ export function scoreCase(
   return score;
 }
 
+/** Ratios are null when nothing was available to measure. */
 export type Summary = {
   cases: number;
   failed: number;
-  fieldAccuracy: number;
+  fieldAccuracy: number | null;
   inventedValues: number;
-  medicationRecall: number;
-  medicationCategoryAccuracy: number;
-  medicationDoseAccuracy: number;
+  medicationRecall: number | null;
+  medicationCategoryAccuracy: number | null;
+  medicationDoseAccuracy: number | null;
   extraMedications: number;
   unsupportedValues: number;
 };
@@ -154,7 +155,7 @@ export type Summary = {
 export function summarise(scores: CaseScore[], failed: number): Summary {
   const sum = (f: (s: CaseScore) => number) =>
     scores.reduce((n, s) => n + f(s), 0);
-  const ratio = (a: number, b: number) => (b ? a / b : 1);
+  const ratio = (a: number, b: number) => (b ? a / b : null);
   return {
     cases: scores.length + failed,
     failed,

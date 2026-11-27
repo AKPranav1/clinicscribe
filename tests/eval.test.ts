@@ -47,4 +47,9 @@ describe("evaluation scoring", () => {
     expect(summary.cases).toBe(2);
     expect(summary.fieldAccuracy).toBe(0.5);
   });
+  it("reports nothing measured instead of a perfect score when every case fails", () => {
+    const summary = summarise([], 3);
+    expect(summary.fieldAccuracy).toBe(null);
+    expect(summary.medicationRecall).toBe(null);
+  });
 });

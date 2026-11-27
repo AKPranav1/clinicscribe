@@ -57,9 +57,16 @@ export async function extractWithOllama(
     );
   let content: unknown;
   try {
-    const body = (await response.json()) as { message?: { content?: string } };
+    const body = (await response.json()) as {
+      message?: { content?: string; thinking?: string };
+    };
+    if (!body.message?.content?.trim() && body.message?.thinking)
+      throw new ProviderError(
+        `Local model "${config.model}" returned only its reasoning and no answer. Choose a model without always-on thinking (for example, one where thinking can be turned off). Your existing draft is unchanged.`,
+      );
     content = JSON.parse(body.message?.content ?? "");
-  } catch {
+  } catch (error) {
+    if (error instanceof ProviderError) throw error;
     throw new ProviderError(
       "Local model returned an invalid consultation note. Your existing draft is unchanged.",
     );
