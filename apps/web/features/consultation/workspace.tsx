@@ -63,14 +63,28 @@ export function ConsultationWorkspace({
     urls = useRef<string[]>([]),
     correctionCapture = useRef<CaptureSession | null>(null),
     correctionAbort = useRef<AbortController | null>(null);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "error">(
+    "idle",
+  );
+  // Counts local edits so a save can tell whether newer edits arrived while
+  // it was in flight; queue serialises saves so revisions never race.
+  const localVersion = useRef(0),
+    queue = useRef<Promise<unknown>>(Promise.resolve()),
+    pending = useRef(0),
+    busyRef = useRef(false),
+    dirtyRef = useRef(false);
   const change = (next: Draft) => {
     latest.current = next;
+    localVersion.current++;
+    dirtyRef.current = true;
     setDraft(next);
     setDirty(true);
     onUnsavedChange(true);
   };
   const acceptSaved = (next: Draft) => {
     latest.current = next;
+    dirtyRef.current = false;
+    setSaveState("idle");
     setDraft(next);
     setDirty(false);
     onUnsavedChange(false);
@@ -101,8 +115,9 @@ export function ConsultationWorkspace({
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
   }, [dirty, recording, connecting]);
-  const persist = async () => {
-    const d = latest.current;
+  const sendSave = async () => {
+    const d = latest.current,
+      version = localVersion.current;
     const saved = await api<Draft>(`/drafts/${d.id}`, {
       method: "PATCH",
       body: JSON.stringify({
@@ -120,8 +135,48 @@ export function ConsultationWorkspace({
         },
       }),
     });
-    return acceptSaved(saved);
+    if (localVersion.current === version) return acceptSaved(saved);
+    // Newer edits (such as live transcript segments) arrived during the save:
+    // keep them locally on top of the new revision; the next save sends them.
+    latest.current = { ...latest.current, revision: saved.revision };
+    setDraft(latest.current);
+    return saved;
   };
+  const persist = (): Promise<Draft> => {
+    pending.current++;
+    const next = queue.current.catch(() => {}).then(sendSave);
+    queue.current = next;
+    return next.finally(() => {
+      pending.current--;
+    });
+  };
+  const autosave = () => {
+    if (busyRef.current || pending.current) return;
+    setSaveState("saving");
+    persist()
+      .then(() => setSaveState("idle"))
+      .catch(() => setSaveState("error"));
+  };
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy]);
+  // Edits: save a few seconds after the doctor stops typing.
+  useEffect(() => {
+    if (!dirty || busy || connecting || recording) return;
+    const timer = setTimeout(autosave, 4000);
+    return () => clearTimeout(timer);
+    // autosave reads refs; re-arm only when the draft or activity changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, dirty, busy, connecting, recording]);
+  // Live capture: persist the transcript regularly so a crash loses little.
+  useEffect(() => {
+    if (!recording) return;
+    const timer = setInterval(() => {
+      if (dirtyRef.current) autosave();
+    }, 20000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recording]);
   const perform = async (action: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
@@ -186,6 +241,7 @@ export function ConsultationWorkspace({
       urls.current.forEach((url) => URL.revokeObjectURL(url));
       urls.current = [];
       setReplays([]);
+      dirtyRef.current = false;
       setDirty(false);
       if (spoken)
         speakFeedback(
@@ -318,7 +374,13 @@ export function ConsultationWorkspace({
         </span>
         <span className={dirty ? "unsaved-label" : "saved-label"}>
           <Save size={14} />
-          {dirty ? "Unsaved changes" : "Draft saved"}
+          {!dirty
+            ? "Draft saved"
+            : saveState === "saving"
+              ? "Saving…"
+              : saveState === "error"
+                ? "Autosave failed. Use Save draft to retry."
+                : "Unsaved changes"}
         </span>
       </div>
       <label className="checkbox-row spoken-toggle">
