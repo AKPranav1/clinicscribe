@@ -389,6 +389,15 @@ export function ConsultationWorkspace({
   };
   return (
     <>
+      {draft.amendsVisitId ? (
+        <div className="amendment-note">
+          <Info size={15} />
+          <span>
+            Amending an approved record. The original stays unchanged. Reason:{" "}
+            <em>{draft.amendmentReason}</em>
+          </span>
+        </div>
+      ) : null}
       <div className="workspace-note">
         <span>
           <Info size={15} />

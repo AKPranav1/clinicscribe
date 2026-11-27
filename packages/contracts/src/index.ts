@@ -181,6 +181,9 @@ export type Draft = Note & {
   updatedAt: string;
   model: string;
   approvedVisitId?: string;
+  /** Set when this draft amends an approved visit, which stays unchanged. */
+  amendsVisitId?: string;
+  amendmentReason?: string;
 };
 export type Visit = Draft & {
   id: string;

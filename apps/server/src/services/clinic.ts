@@ -129,6 +129,76 @@ export class ClinicService {
       return d;
     });
   }
+  /**
+   * Opens a draft that amends an approved visit. The original visit is never
+   * changed; approving the draft creates a new visit linked to it. Reuses an
+   * open amendment draft for the same visit if one exists.
+   */
+  async amend(
+    ctx: DoctorContext,
+    visitId: string,
+    reason: string,
+  ): Promise<Draft> {
+    return this.repository.transact(ctx, (state) => {
+      const v = state.visits.find(
+        (v) => v.id === visitId && v.clinicId === ctx.clinicId,
+      );
+      if (!v) throw new DomainError("Visit not found", 404);
+      findPatient(state, ctx, v.patientId);
+      const open = state.drafts.find(
+        (d) =>
+          d.amendsVisitId === visitId &&
+          d.status === "draft" &&
+          d.clinicId === ctx.clinicId &&
+          d.doctorId === ctx.doctorId,
+      );
+      if (open) return open;
+      if (state.visits.some((x) => x.amendsVisitId === visitId))
+        throw new DomainError(
+          "This record has already been amended. Amend the latest version instead.",
+          409,
+        );
+      const copy: Partial<Visit> = structuredClone(v);
+      for (const key of [
+        "draftId",
+        "approvedAt",
+        "idempotencyKey",
+        "approvedVisitId",
+      ] as const)
+        delete copy[key];
+      const record = copy as Draft;
+      const now = new Date().toISOString();
+      const pending = <T extends { review: string; flags: string[] }>(
+        f: T,
+      ) => ({
+        ...f,
+        review: "pending" as const,
+      });
+      const d: Draft = {
+        ...record,
+        id: randomUUID(),
+        doctorId: ctx.doctorId,
+        status: "draft",
+        revision: 1,
+        fields: Object.fromEntries(
+          Object.entries(record.fields).map(([k, f]) => [k, pending(f)]),
+        ) as Draft["fields"],
+        medications: record.medications.map((m) => ({
+          ...m,
+          confirmed: false,
+          ...Object.fromEntries(medicationKeys.map((k) => [k, pending(m[k])])),
+        })),
+        reviewComplete: false,
+        unknownsAcknowledged: false,
+        createdAt: now,
+        updatedAt: now,
+        amendsVisitId: v.id,
+        amendmentReason: reason.trim(),
+      };
+      state.drafts.push(d);
+      return d;
+    });
+  }
   async save(
     ctx: DoctorContext,
     id: string,

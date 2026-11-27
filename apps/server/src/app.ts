@@ -235,6 +235,16 @@ export async function createApp(options: AppOptions) {
   app.get("/visits/:id", async (req) =>
     service.visit(auth(req), (req.params as { id: string }).id),
   );
+  app.post("/visits/:id/amend", async (req) =>
+    service.amend(
+      auth(req),
+      (req.params as { id: string }).id,
+      z
+        .object({ reason: z.string().trim().min(5).max(1000) })
+        .strict()
+        .parse(req.body).reason,
+    ),
+  );
   app.post("/consultations", async (req) =>
     service.start(
       auth(req),
@@ -275,9 +285,9 @@ export async function createApp(options: AppOptions) {
         })
         .parse(req.body),
       draft = await service.draft(ctx, id);
-    if (draft.sourceMode !== "sample")
+    if (draft.sourceMode !== "sample" || draft.amendsVisitId)
       throw new DomainError(
-        "Samples can only be loaded into sample consultations",
+        "Samples can only be loaded into new sample consultations",
       );
     if (!fixtureLanguages.includes(input.language))
       throw new DomainError(
@@ -299,6 +309,11 @@ export async function createApp(options: AppOptions) {
         draft = await service.draft(ctx, id);
       if (draft.revision !== revision)
         throw new DomainError("Record changed. Save and try again.", 409);
+      if (draft.amendsVisitId)
+        throw new DomainError(
+          "An amendment starts from the approved record. Edit the fields directly.",
+          409,
+        );
       if (
         draft.medications.length > 0 ||
         Object.values(draft.fields).some((f) => f.origin === "doctor")

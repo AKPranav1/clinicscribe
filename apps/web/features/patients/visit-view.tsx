@@ -1,4 +1,6 @@
-import { CheckCircle2, FileText } from "lucide-react";
+"use client";
+import { useState } from "react";
+import { CheckCircle2, FilePenLine, FileText, History } from "lucide-react";
 import {
   fieldKeys,
   fieldLabels,
@@ -6,9 +8,66 @@ import {
   type Visit,
 } from "@clinicscribe/contracts";
 import { formatDate } from "../../lib/api";
-export function VisitView({ visit }: { visit: Visit }) {
+import { Modal } from "../../components/modal";
+export function VisitView({
+  visit,
+  visits,
+  busy,
+  onAmend,
+  onOpenVisit,
+}: {
+  visit: Visit;
+  visits: Visit[];
+  busy: boolean;
+  onAmend: (reason: string) => void;
+  onOpenVisit: (v: Visit) => void;
+}) {
+  const [amending, setAmending] = useState(false),
+    [reason, setReason] = useState("");
+  const supersededBy = visits.find((v) => v.amendsVisitId === visit.id),
+    amends = visit.amendsVisitId
+      ? visits.find((v) => v.id === visit.amendsVisitId)
+      : undefined;
   return (
     <section className="approved-visit">
+      {supersededBy ? (
+        <div className="inline-warning amendment-banner">
+          <History size={17} />
+          <span>
+            This record was amended on {formatDate(supersededBy.approvedAt)}. It
+            is kept unchanged for the history.{" "}
+            <button
+              className="text-button"
+              onClick={() => onOpenVisit(supersededBy)}
+            >
+              View the amended record
+            </button>
+          </span>
+        </div>
+      ) : null}
+      {visit.amendsVisitId ? (
+        <div className="amendment-note">
+          <FilePenLine size={17} />
+          <span>
+            Amendment
+            {amends
+              ? ` of the record from ${formatDate(amends.approvedAt)}`
+              : ""}
+            . Reason: <em>{visit.amendmentReason}</em>
+            {amends ? (
+              <>
+                {" "}
+                <button
+                  className="text-button"
+                  onClick={() => onOpenVisit(amends)}
+                >
+                  View the original
+                </button>
+              </>
+            ) : null}
+          </span>
+        </div>
+      ) : null}
       <div className="approved-heading">
         <span>
           <CheckCircle2 size={26} />
@@ -68,6 +127,52 @@ export function VisitView({ visit }: { visit: Visit }) {
         <CheckCircle2 size={15} />
         Reviewed and approved by the doctor
       </div>
+      {!supersededBy ? (
+        <div className="visit-actions">
+          <button
+            className="secondary"
+            disabled={busy}
+            onClick={() => setAmending(true)}
+          >
+            <FilePenLine size={16} />
+            Amend this record
+          </button>
+        </div>
+      ) : null}
+      {amending ? (
+        <Modal title="Amend this record" onClose={() => setAmending(false)}>
+          <p className="muted">
+            The approved record stays unchanged. Your amendment opens as a new
+            draft, prefilled from this record. Once you review and approve it,
+            it is saved as a new visit linked to this one.
+          </p>
+          <label>
+            Reason for the amendment
+            <textarea
+              rows={3}
+              value={reason}
+              maxLength={1000}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="For example: allergy reported by phone after the visit."
+            />
+          </label>
+          <div className="modal-actions">
+            <button className="secondary" onClick={() => setAmending(false)}>
+              Cancel
+            </button>
+            <button
+              className="primary"
+              disabled={busy || reason.trim().length < 5}
+              onClick={() => {
+                onAmend(reason.trim());
+                setAmending(false);
+              }}
+            >
+              Start amendment
+            </button>
+          </div>
+        </Modal>
+      ) : null}
     </section>
   );
 }

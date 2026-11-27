@@ -2,10 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  ClinicService,
-  DomainError,
-} from "../apps/server/src/services/clinic";
+import { ClinicService, DomainError } from "../apps/server/src/services/clinic";
 import { FileRepository } from "../apps/server/src/repository";
 
 const dirs: string[] = [];
@@ -326,5 +323,64 @@ describe("clinic records", () => {
       .catch((e: unknown) => e)) as DomainError;
     expect(error.message).toContain("Allergies");
     expect(error.details?.fields).toEqual(["allergies"]);
+  });
+  it("amends an approved visit as a new linked record without changing it", async () => {
+    const { service } = await setup();
+    const d = await service.start(doctor, {
+      patientId: "pt-meera",
+      consent: true,
+      language: "en-IN",
+      noteLanguage: "en-IN",
+      sourceMode: "manual",
+    });
+    const confirmAll = (fields: Record<string, object>) =>
+      Object.fromEntries(
+        Object.entries(fields).map(([k, f]) => [
+          k,
+          { ...f, review: "confirmed" },
+        ]),
+      );
+    const s1 = await service.save(doctor, d.id, 1, {
+      fields: confirmAll(d.fields) as never,
+      reviewComplete: true,
+      unknownsAcknowledged: true,
+    });
+    const original = await service.approve(doctor, d.id, s1.revision, "a1");
+    const amendment = await service.amend(
+      doctor,
+      original.id,
+      "Allergy reported after visit",
+    );
+    expect(amendment.amendsVisitId).toBe(original.id);
+    expect(amendment.fields.complaint.review).toBe("pending");
+    expect(
+      (await service.amend(doctor, original.id, "Second attempt")).id,
+    ).toBe(amendment.id);
+    const s2 = await service.save(doctor, amendment.id, 1, {
+      fields: {
+        ...(confirmAll(amendment.fields) as typeof amendment.fields),
+        allergies: {
+          ...amendment.fields.allergies,
+          value: "Penicillin",
+          review: "confirmed",
+        },
+      },
+      confirmations: { fields: ["allergies"], reviewComplete: true },
+      reviewComplete: true,
+      unknownsAcknowledged: true,
+    });
+    const amended = await service.approve(
+      doctor,
+      amendment.id,
+      s2.revision,
+      "a2",
+    );
+    expect(amended.amendsVisitId).toBe(original.id);
+    expect(amended.fields.allergies.value).toBe("Penicillin");
+    const reread = await service.visit(doctor, original.id);
+    expect(reread.fields.allergies.value).toBe(null);
+    await expect(
+      service.amend(doctor, original.id, "Stale amendment"),
+    ).rejects.toThrow("already been amended");
   });
 });

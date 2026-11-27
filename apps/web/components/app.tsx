@@ -197,6 +197,15 @@ export default function ClinicApp() {
     setDraft(null);
     navigateQuery({ patient: v.patientId, visit: v.id });
   };
+  const amendVisit = (v: Visit, reason: string) =>
+    void run(async () => {
+      const d = await post<Draft>(`/visits/${v.id}/amend`, { reason });
+      openDraft(d, true);
+      if (patient) await refreshPatient(patient);
+      notify(
+        "Amendment draft opened from the approved record. Review and approve it to add the amended version.",
+      );
+    });
   const startConsultation = (input: StartInput) =>
     void run(async () => {
       let d = await post<Draft>("/consultations", input);
@@ -455,7 +464,9 @@ export default function ClinicApp() {
             {draft ? (
               <>
                 <ChevronRight size={14} />
-                <strong>New consultation</strong>
+                <strong>
+                  {draft.amendsVisitId ? "Amendment" : "New consultation"}
+                </strong>
               </>
             ) : null}
             {visit ? (
@@ -575,7 +586,11 @@ export default function ClinicApp() {
                         >
                           <FileText size={16} />
                           <span>
-                            <strong>Unsubmitted draft</strong>
+                            <strong>
+                              {d.amendsVisitId
+                                ? "Unsubmitted amendment"
+                                : "Unsubmitted draft"}
+                            </strong>
                             <small>{formatDate(d.createdAt)}</small>
                           </span>
                         </button>
@@ -601,7 +616,11 @@ export default function ClinicApp() {
                           </small>
                           <span className="history-status">
                             <CheckCircle2 size={11} />
-                            Approved
+                            {visits.some((x) => x.amendsVisitId === v.id)
+                              ? "Approved · amended later"
+                              : v.amendsVisitId
+                                ? "Approved amendment"
+                                : "Approved"}
                           </span>
                         </span>
                       </button>
@@ -633,7 +652,14 @@ export default function ClinicApp() {
                       onUnsavedChange={setUnsaved}
                     />
                   ) : visit ? (
-                    <VisitView visit={visit} />
+                    <VisitView
+                      key={visit.id}
+                      visit={visit}
+                      visits={visits}
+                      busy={busy}
+                      onAmend={(reason) => amendVisit(visit, reason)}
+                      onOpenVisit={(v) => openVisit(v)}
+                    />
                   ) : (
                     <section className="patient-overview">
                       <span className="overview-illustration">
