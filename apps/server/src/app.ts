@@ -1,0 +1,425 @@
+import Fastify, { type FastifyRequest } from "fastify";
+import cors from "@fastify/cors";
+import rateLimit from "@fastify/rate-limit";
+import websocket from "@fastify/websocket";
+import { randomUUID } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import {
+  draftPatchSchema,
+  languages,
+  languageSchema,
+  type DoctorContext,
+} from "@clinicscribe/contracts";
+import { sampleSegments } from "../../../packages/contracts/src/fixtures";
+import { FileRepository, SupabaseRepository } from "./repository";
+import { ClinicService, DomainError } from "./services/clinic";
+import { extractFixture, extractWithGemini } from "./providers/extraction";
+import { connectSpeech } from "./providers/speech";
+import { extractWithOllama } from "./providers/ollama";
+
+export type AppOptions = {
+  mode: "demo" | "clinic";
+  dataFile: string;
+  webOrigin: string;
+  sarvamKey?: string;
+  geminiKey?: string;
+  geminiModel?: string;
+  supabaseUrl?: string;
+  supabaseAnonKey?: string;
+  extractionProvider?: "none" | "gemini" | "ollama";
+  ollamaUrl?: string;
+  ollamaModel?: string;
+};
+export async function createApp(options: AppOptions) {
+  if (
+    options.mode === "clinic" &&
+    (!options.supabaseUrl || !options.supabaseAnonKey)
+  )
+    throw new Error("Clinic mode requires Supabase configuration");
+  const app = Fastify({ logger: false, bodyLimit: 1500000 });
+  const extractionProvider =
+    options.extractionProvider ?? (options.geminiKey ? "gemini" : "none");
+  const extractionReady =
+    extractionProvider === "ollama" ||
+    (extractionProvider === "gemini" && Boolean(options.geminiKey));
+  await app.register(cors, {
+    origin: options.webOrigin,
+    credentials: true,
+    methods: ["GET", "HEAD", "POST", "PATCH", "OPTIONS"],
+  });
+  await app.register(rateLimit, { max: 180, timeWindow: "1 minute" });
+  await app.register(websocket, { options: { maxPayload: 20000 } });
+  const repository =
+    options.mode === "clinic"
+      ? new SupabaseRepository(options.supabaseUrl!, options.supabaseAnonKey!)
+      : new FileRepository(options.dataFile);
+  const service = new ClinicService(repository);
+  const sessions = new Map<string, { ctx: DoctorContext; expires: number }>(),
+    tickets = new Map<
+      string,
+      { draftId: string; ctx: DoctorContext; expires: number }
+    >();
+  const cookieName = "clinicscribe_session";
+  const auth = (req: FastifyRequest): DoctorContext => {
+    const token = req.headers.cookie
+      ?.split(";")
+      .map((v) => v.trim())
+      .find((v) => v.startsWith(`${cookieName}=`))
+      ?.slice(cookieName.length + 1);
+    const session = token ? sessions.get(token) : undefined;
+    if (!session || session.expires < Date.now()) {
+      if (token) sessions.delete(token);
+      throw new DomainError("Please sign in to continue", 401);
+    }
+    return session.ctx;
+  };
+  const issueSession = (ctx: DoctorContext) => {
+    const id = randomUUID();
+    sessions.set(id, { ctx, expires: Date.now() + 55 * 60 * 1000 });
+    return `${cookieName}=${id}; HttpOnly; Path=/; SameSite=Lax; Max-Age=3300${options.webOrigin.startsWith("https:") ? "; Secure" : ""}`;
+  };
+  const sweep = setInterval(() => {
+    for (const [key, value] of sessions)
+      if (value.expires < Date.now()) sessions.delete(key);
+    for (const [key, value] of tickets)
+      if (value.expires < Date.now()) tickets.delete(key);
+  }, 60000);
+  sweep.unref();
+  app.addHook("onClose", async () => clearInterval(sweep));
+  app.addHook("onRequest", async (req, reply) => {
+    if (
+      !["GET", "HEAD", "OPTIONS"].includes(req.method) &&
+      req.headers.origin &&
+      req.headers.origin !== options.webOrigin
+    )
+      return reply.code(403).send({ message: "Origin not allowed" });
+    reply
+      .header("Cache-Control", "no-store")
+      .header("X-Content-Type-Options", "nosniff");
+  });
+  app.setErrorHandler((error, _req, reply) => {
+    if (error instanceof z.ZodError)
+      return reply.code(400).send({
+        message:
+          "Invalid request. Check required fields and supported languages.",
+      });
+    if (error instanceof DomainError)
+      return reply.code(error.status).send({ message: error.message });
+    const status = (error as { statusCode?: number }).statusCode;
+    return reply
+      .code(status && status >= 400 && status < 500 ? status : 500)
+      .send({
+        message:
+          status === 429
+            ? "Too many requests. Try again shortly."
+            : "Unable to complete this request. Your existing record has not been overwritten.",
+      });
+  });
+  app.get("/health", async () => ({ ok: true }));
+  app.get("/capabilities", async () => ({
+    mode: options.mode,
+    speech: Boolean(options.sarvamKey),
+    extraction: extractionReady,
+    extractionProvider,
+    languages,
+    testedLanguages: [],
+    limits: { maxMinutes: 15 },
+    auth:
+      options.mode === "clinic"
+        ? { url: options.supabaseUrl, anonKey: options.supabaseAnonKey }
+        : null,
+  }));
+  app.get("/auth/me", async (req) => {
+    const ctx = auth(req);
+    return { doctorId: ctx.doctorId, clinicId: ctx.clinicId, mode: ctx.mode };
+  });
+  app.post(
+    "/auth/demo",
+    { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    async (_req, reply) => {
+      if (options.mode !== "demo")
+        throw new DomainError("Demo access is disabled", 403);
+      const ctx: DoctorContext = {
+        doctorId: "doctor-demo",
+        clinicId: "clinic-demo",
+        mode: "demo",
+      };
+      reply.header("set-cookie", issueSession(ctx));
+      return ctx;
+    },
+  );
+  app.post(
+    "/auth/login",
+    { config: { rateLimit: { max: 8, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      if (options.mode !== "clinic")
+        throw new DomainError("Use the fictional-data demo entrance", 400);
+      const input = z
+        .object({ email: z.email(), password: z.string().min(1).max(200) })
+        .parse(req.body);
+      const client = createClient(
+        options.supabaseUrl!,
+        options.supabaseAnonKey!,
+        { auth: { persistSession: false, autoRefreshToken: false } },
+      );
+      const { data, error } = await client.auth.signInWithPassword(input);
+      if (error || !data.session)
+        throw new DomainError("Email or password was not accepted", 401);
+      const { data: member, error: memberError } = await client
+        .from("clinic_members")
+        .select("clinic_id")
+        .eq("user_id", data.user.id)
+        .single();
+      if (memberError || !member)
+        throw new DomainError("This account is not assigned to a clinic", 403);
+      const ctx: DoctorContext = {
+        doctorId: data.user.id,
+        clinicId: member.clinic_id,
+        mode: "clinic",
+        token: data.session.access_token,
+      };
+      reply.header("set-cookie", issueSession(ctx));
+      return { doctorId: ctx.doctorId, clinicId: ctx.clinicId, mode: ctx.mode };
+    },
+  );
+  app.post("/auth/logout", async (req, reply) => {
+    const token = req.headers.cookie?.match(
+      /clinicscribe_session=([^;]+)/,
+    )?.[1];
+    if (token) sessions.delete(token);
+    reply.header(
+      "set-cookie",
+      `${cookieName}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
+    );
+    return { ok: true };
+  });
+  app.get("/patients", async (req) =>
+    service.patients(
+      auth(req),
+      z.object({ q: z.string().max(100).optional() }).parse(req.query).q,
+    ),
+  );
+  app.post("/patients", async (req) =>
+    service.addPatient(
+      auth(req),
+      z
+        .object({
+          name: z.string().trim().min(2).max(100),
+          age: z.number().int().min(0).max(125),
+          sex: z.enum(["Female", "Male", "Other", "Not specified"]),
+          language: languageSchema,
+        })
+        .strict()
+        .parse(req.body),
+    ),
+  );
+  app.get("/patients/:id", async (req) =>
+    service.patient(auth(req), (req.params as { id: string }).id),
+  );
+  app.get("/patients/:id/visits", async (req) =>
+    service.visits(auth(req), (req.params as { id: string }).id),
+  );
+  app.get("/patients/:id/drafts", async (req) =>
+    service.drafts(auth(req), (req.params as { id: string }).id),
+  );
+  app.get("/drafts/:id", async (req) =>
+    service.draft(auth(req), (req.params as { id: string }).id),
+  );
+  app.get("/visits/:id", async (req) =>
+    service.visit(auth(req), (req.params as { id: string }).id),
+  );
+  app.post("/consultations", async (req) =>
+    service.start(
+      auth(req),
+      z
+        .object({
+          patientId: z.string(),
+          consent: z.boolean(),
+          language: languageSchema,
+          noteLanguage: languageSchema.refine((v) => v !== "auto"),
+          sourceMode: z.enum(["sample", "live", "manual"]),
+        })
+        .strict()
+        .parse(req.body),
+    ),
+  );
+  app.patch("/drafts/:id", async (req) => {
+    const input = z
+      .object({
+        revision: z.number().int().positive(),
+        patch: draftPatchSchema,
+      })
+      .strict()
+      .parse(req.body);
+    return service.save(
+      auth(req),
+      (req.params as { id: string }).id,
+      input.revision,
+      input.patch,
+    );
+  });
+  app.post("/consultations/:id/sample", async (req) => {
+    const ctx = auth(req),
+      id = (req.params as { id: string }).id,
+      input = z
+        .object({
+          revision: z.number().int().positive(),
+          language: languageSchema,
+        })
+        .parse(req.body),
+      draft = await service.draft(ctx, id);
+    if (draft.sourceMode !== "sample")
+      throw new DomainError(
+        "Samples can only be loaded into sample consultations",
+      );
+    return service.save(ctx, id, input.revision, {
+      transcript: sampleSegments(input.language),
+    });
+  });
+  app.post(
+    "/consultations/:id/extract",
+    { config: { rateLimit: { max: 12, timeWindow: "1 minute" } } },
+    async (req) => {
+      const ctx = auth(req),
+        id = (req.params as { id: string }).id,
+        { revision } = z
+          .object({ revision: z.number().int().positive() })
+          .parse(req.body),
+        draft = await service.draft(ctx, id);
+      if (draft.revision !== revision)
+        throw new DomainError("Record changed. Save and try again.", 409);
+      if (
+        draft.medications.length > 0 ||
+        Object.values(draft.fields).some((f) => f.origin === "doctor")
+      )
+        throw new DomainError(
+          "This draft contains doctor edits. Keep your edits or start a new draft; regeneration will not overwrite them.",
+          409,
+        );
+      const segments = draft.transcript.filter((s) => s.final && s.text.trim());
+      if (!segments.length)
+        throw new DomainError("Capture or enter a transcript first");
+      if (!extractionReady && draft.sourceMode !== "sample")
+        throw new DomainError(
+          "AI extraction is not configured. You can still fill the form manually.",
+          503,
+        );
+      const note =
+        draft.sourceMode === "sample"
+          ? extractFixture(segments)
+          : extractionProvider === "ollama"
+            ? await extractWithOllama(segments, draft.noteLanguage, {
+                baseUrl: options.ollamaUrl ?? "http://127.0.0.1:11434",
+                model: options.ollamaModel ?? "qwen3:8b",
+              })
+            : await extractWithGemini(
+                segments,
+                draft.noteLanguage,
+                options.geminiKey!,
+                options.geminiModel ?? "gemini-2.5-flash",
+              );
+      return service.save(
+        ctx,
+        id,
+        revision,
+        {
+          fields: note.fields,
+          medications: note.medications,
+          reviewComplete: false,
+          unknownsAcknowledged: false,
+        },
+        true,
+        draft.sourceMode === "sample"
+          ? "sample-fixture-v1"
+          : extractionProvider === "ollama"
+            ? `ollama:${options.ollamaModel ?? "qwen3:8b"}`
+            : (options.geminiModel ?? "gemini-2.5-flash"),
+      );
+    },
+  );
+  app.post("/drafts/:id/corrections", async (req) => {
+    const ctx = auth(req),
+      id = (req.params as { id: string }).id,
+      input = z
+        .object({
+          revision: z.number().int().positive(),
+          field: z.string(),
+          value: z.string().max(10000),
+        })
+        .parse(req.body),
+      draft = await service.draft(ctx, id);
+    if (draft.revision !== input.revision)
+      throw new DomainError(
+        "Record changed. Reload before applying a correction.",
+        409,
+      );
+    if (!(input.field in draft.fields))
+      throw new DomainError("Choose a consultation field");
+    return {
+      field: input.field,
+      before: draft.fields[input.field as keyof typeof draft.fields].value,
+      after: input.value,
+      revision: draft.revision,
+    };
+  });
+  app.post("/drafts/:id/submit", async (req) => {
+    const input = z
+      .object({
+        revision: z.number().int().positive(),
+        idempotencyKey: z.string().min(1).max(100),
+      })
+      .parse(req.body);
+    return service.approve(
+      auth(req),
+      (req.params as { id: string }).id,
+      input.revision,
+      input.idempotencyKey,
+    );
+  });
+  app.post("/consultations/:id/ticket", async (req) => {
+    const ctx = auth(req),
+      id = (req.params as { id: string }).id,
+      draft = await service.draft(ctx, id);
+    const { purpose } = z
+      .object({ purpose: z.enum(["consultation", "correction"]).optional() })
+      .parse(req.body ?? {});
+    if (
+      draft.status !== "draft" ||
+      (draft.sourceMode !== "live" && purpose !== "correction")
+    )
+      throw new DomainError("This consultation cannot record audio");
+    if (!options.sarvamKey)
+      throw new DomainError(
+        "Live transcription needs the speech service configured",
+        503,
+      );
+    const ticket = randomUUID();
+    tickets.set(ticket, { draftId: id, ctx, expires: Date.now() + 30000 });
+    return { ticket };
+  });
+  app.get("/consultations/:id/stream", { websocket: true }, (socket, req) => {
+    const { ticket } = req.query as { ticket?: string };
+    const claim = ticket ? tickets.get(ticket) : undefined;
+    if (ticket) tickets.delete(ticket);
+    if (
+      req.headers.origin !== options.webOrigin ||
+      !claim ||
+      claim.expires < Date.now() ||
+      claim.draftId !== (req.params as { id: string }).id
+    ) {
+      socket.close(1008, "Invalid recording ticket");
+      return;
+    }
+    void service
+      .draft(claim.ctx, claim.draftId)
+      .then((draft) =>
+        connectSpeech(socket, {
+          key: options.sarvamKey!,
+          language: draft.language,
+        }),
+      )
+      .catch(() => socket.close(1011, "Recording unavailable"));
+  });
+  return app;
+}

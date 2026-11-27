@@ -1,0 +1,497 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { CheckCircle2, Mic, Save, Info } from "lucide-react";
+import {
+  canApprove,
+  editField,
+  fieldLabels,
+  mergeTranscript,
+  type Capabilities,
+  type Draft,
+  type FieldKey,
+  type Visit,
+} from "@clinicscribe/contracts";
+import { api, API_URL, post } from "../../lib/api";
+import { captureAudio, type CaptureSession } from "../../lib/audio/capture";
+import { Modal } from "../../components/modal";
+import { ConsultationForm } from "./consultation-form";
+import { TranscriptPanel } from "./transcript-panel";
+import { speakFeedback } from "../../lib/feedback";
+
+export function ConsultationWorkspace({
+  initial,
+  capabilities,
+  onApproved,
+  onNotify,
+  onUnsavedChange,
+}: {
+  initial: Draft;
+  capabilities: Capabilities;
+  onApproved: (v: Visit) => void;
+  onNotify: (message: string, error?: boolean) => void;
+  onUnsavedChange: (value: boolean) => void;
+}) {
+  const [spoken, setSpoken] = useState(false);
+  const [draft, setDraft] = useState(initial),
+    [busy, setBusy] = useState(false),
+    [dirty, setDirty] = useState(false),
+    [recording, setRecording] = useState(false),
+    [connecting, setConnecting] = useState(false),
+    [seconds, setSeconds] = useState(0),
+    [level, setLevel] = useState(0),
+    [replays, setReplays] = useState<string[]>([]);
+  const [evidence, setEvidence] = useState<FieldKey | null>(null),
+    [correction, setCorrection] = useState(false),
+    [correctField, setCorrectField] = useState<FieldKey>("followUp"),
+    [replacement, setReplacement] = useState(""),
+    [proposal, setProposal] = useState(false),
+    [correctionRecording, setCorrectionRecording] = useState(false);
+  const latest = useRef(initial),
+    capture = useRef<CaptureSession | null>(null),
+    abort = useRef<AbortController | null>(null),
+    urls = useRef<string[]>([]),
+    correctionCapture = useRef<CaptureSession | null>(null),
+    correctionAbort = useRef<AbortController | null>(null);
+  const change = (next: Draft) => {
+    latest.current = next;
+    setDraft(next);
+    setDirty(true);
+    onUnsavedChange(true);
+  };
+  const acceptSaved = (next: Draft) => {
+    latest.current = next;
+    setDraft(next);
+    setDirty(false);
+    onUnsavedChange(false);
+    return next;
+  };
+  useEffect(
+    () => () => {
+      abort.current?.abort();
+      capture.current?.dispose();
+      correctionAbort.current?.abort();
+      correctionCapture.current?.dispose();
+      urls.current.forEach((url) => URL.revokeObjectURL(url));
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!recording) return;
+    const timer = setInterval(() => setSeconds((v) => v + 1), 1000);
+    return () => clearInterval(timer);
+  }, [recording]);
+  useEffect(() => {
+    const handler = (e: BeforeUnloadEvent) => {
+      if (dirty || recording || connecting) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [dirty, recording, connecting]);
+  const persist = async () => {
+    const d = latest.current;
+    const saved = await api<Draft>(`/drafts/${d.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        revision: d.revision,
+        patch: {
+          fields: d.fields,
+          medications: d.medications,
+          transcript: d.transcript,
+          captureGaps: d.captureGaps,
+          gapResolution: d.gapResolution,
+          gapsAcknowledged: d.gapsAcknowledged,
+          reviewComplete: d.reviewComplete,
+          unknownsAcknowledged: d.unknownsAcknowledged,
+        },
+      }),
+    });
+    return acceptSaved(saved);
+  };
+  const perform = async (action: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await action();
+    } catch (error) {
+      onNotify(
+        error instanceof Error
+          ? error.message
+          : "Could not complete this action",
+        true,
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  const save = () =>
+    void perform(async () => {
+      await persist();
+      onNotify("Draft saved. Your changes are available when you return.");
+    });
+  const generate = () =>
+    void perform(async () => {
+      const saved = await persist();
+      const result = await post<Draft>(`/consultations/${saved.id}/extract`, {
+        revision: saved.revision,
+      });
+      acceptSaved(result);
+      if (spoken)
+        speakFeedback(
+          "draft",
+          result.language === "auto" ? "en-IN" : result.language,
+        );
+      onNotify("Your draft is ready. Please review the highlighted details.");
+    });
+  const submit = () =>
+    void perform(async () => {
+      const saved = await persist();
+      if (!canApprove(saved)) {
+        onNotify(
+          "Draft saved. Changed fields need confirmation before approval.",
+          true,
+        );
+        return;
+      }
+      const visit = await post<Visit>(`/drafts/${saved.id}/submit`, {
+        revision: saved.revision,
+        idempotencyKey: `approve-${saved.id}`,
+      });
+      urls.current.forEach((url) => URL.revokeObjectURL(url));
+      urls.current = [];
+      setReplays([]);
+      setDirty(false);
+      if (spoken)
+        speakFeedback(
+          "saved",
+          saved.language === "auto" ? "en-IN" : saved.language,
+        );
+      onApproved(visit);
+    });
+  const addGap = (message: string) => {
+    const d = latest.current;
+    if (!d.captureGaps.includes(message))
+      change({
+        ...d,
+        captureGaps: [...d.captureGaps, message],
+        gapsAcknowledged: false,
+        reviewComplete: false,
+      });
+  };
+  const startRecording = async () => {
+    setConnecting(true);
+    abort.current = new AbortController();
+    try {
+      const { ticket } = await post<{ ticket: string }>(
+        `/consultations/${draft.id}/ticket`,
+      );
+      const url = `${API_URL.replace(/^http/, "ws")}/consultations/${draft.id}/stream?ticket=${encodeURIComponent(ticket)}`;
+      const offset = latest.current.transcript.length,
+        session = crypto.randomUUID();
+      capture.current = await captureAudio(
+        url,
+        {
+          onSegment: (s) =>
+            change({
+              ...latest.current,
+              transcript: mergeTranscript(latest.current.transcript, {
+                ...s,
+                id: `${session}-${s.id}`,
+                sequence: offset + s.sequence,
+              }),
+              reviewComplete: false,
+            }),
+          onGap: addGap,
+          onLevel: setLevel,
+          onStopped: () => {
+            setRecording(false);
+            setConnecting(false);
+          },
+          onReplay: (blob) => {
+            const url = URL.createObjectURL(blob);
+            urls.current.push(url);
+            setReplays((v) => [...v, url]);
+          },
+        },
+        abort.current.signal,
+      );
+      setRecording(true);
+    } catch (error) {
+      onNotify(
+        error instanceof Error
+          ? error.message
+          : "Microphone unavailable. Check your browser permissions.",
+        true,
+      );
+    } finally {
+      setConnecting(false);
+    }
+  };
+  const stopRecording = async () => {
+    setConnecting(true);
+    try {
+      await capture.current?.finish();
+      capture.current = null;
+      setRecording(false);
+      await persist();
+      onNotify(
+        "Recording stopped. Review the transcript before preparing the form.",
+      );
+    } catch (error) {
+      onNotify(
+        error instanceof Error ? error.message : "Recording could not be saved",
+        true,
+      );
+    } finally {
+      setConnecting(false);
+      setRecording(false);
+    }
+  };
+  const recordCorrection = async () => {
+    correctionAbort.current = new AbortController();
+    setCorrectionRecording(true);
+    setProposal(false);
+    let text = "";
+    try {
+      const { ticket } = await post<{ ticket: string }>(
+        `/consultations/${draft.id}/ticket`,
+        { purpose: "correction" },
+      );
+      correctionCapture.current = await captureAudio(
+        `${API_URL.replace(/^http/, "ws")}/consultations/${draft.id}/stream?ticket=${ticket}`,
+        {
+          onSegment: (s) => {
+            if (s.final) {
+              text += `${text ? " " : ""}${s.text}`;
+              setReplacement(text);
+            }
+          },
+          onGap: (m) => onNotify(m, true),
+          onLevel: () => {},
+          onReplay: () => {},
+        },
+        correctionAbort.current.signal,
+      );
+    } catch (error) {
+      setCorrectionRecording(false);
+      onNotify(
+        error instanceof Error
+          ? error.message
+          : "Correction microphone unavailable",
+        true,
+      );
+    }
+  };
+  return (
+    <>
+      <div className="workspace-note">
+        <span>
+          <Info size={15} />
+          Your conversation is the source. Your approval makes the record.
+        </span>
+        <span className={dirty ? "unsaved-label" : "saved-label"}>
+          <Save size={14} />
+          {dirty ? "Unsaved changes" : "Draft saved"}
+        </span>
+      </div>
+      <label className="checkbox-row spoken-toggle">
+        <input
+          type="checkbox"
+          checked={spoken}
+          disabled={recording || connecting}
+          onChange={(e) => {
+            setSpoken(e.target.checked);
+            if (
+              e.target.checked &&
+              !speakFeedback(
+                "ready",
+                draft.language === "auto" ? "en-IN" : draft.language,
+              )
+            )
+              onNotify(
+                "A spoken voice is not available for this language on this device. Updates will still appear as text.",
+              );
+          }}
+        />
+        Spoken updates after the consultation
+      </label>
+      <div className="consultation-grid">
+        <TranscriptPanel
+          draft={draft}
+          onChange={change}
+          onRecord={() => void startRecording()}
+          onPause={() => void stopRecording()}
+          onFinish={() => void stopRecording()}
+          onGenerate={generate}
+          onCancel={() => {
+            abort.current?.abort();
+            capture.current?.dispose();
+            setConnecting(false);
+            setRecording(false);
+          }}
+          recording={recording}
+          connecting={connecting}
+          busy={busy}
+          speech={capabilities.speech}
+          seconds={seconds}
+          level={level}
+          replays={replays}
+        />
+        <ConsultationForm
+          draft={draft}
+          onChange={change}
+          onSave={save}
+          onSubmit={submit}
+          onEvidence={setEvidence}
+          onCorrection={() => {
+            setCorrection(true);
+            setProposal(false);
+          }}
+          busy={busy || connecting}
+          recording={recording}
+        />
+      </div>
+      {evidence ? (
+        <Modal
+          title={`Source: ${fieldLabels[evidence]}`}
+          onClose={() => setEvidence(null)}
+        >
+          {draft.fields[evidence].evidence.map((ref, i) => (
+            <blockquote key={i} dir="auto">
+              {ref.quote}
+              <footer>
+                Transcript segment{" "}
+                {draft.transcript.findIndex((s) => s.id === ref.segmentId) + 1}
+              </footer>
+            </blockquote>
+          ))}
+          <p className="small muted">
+            Source links help you check the draft. They do not establish
+            clinical correctness.
+          </p>
+        </Modal>
+      ) : null}
+      {correction ? (
+        <Modal
+          title="Correct a field by voice"
+          onClose={() => {
+            correctionAbort.current?.abort();
+            correctionCapture.current?.dispose();
+            setCorrectionRecording(false);
+            setCorrection(false);
+          }}
+        >
+          <p className="muted">
+            Choose a field, then speak or enter its replacement text. You’ll
+            preview the change before applying it.
+          </p>
+          <label>
+            Field
+            <select
+              value={correctField}
+              onChange={(e) => {
+                setCorrectField(e.target.value as FieldKey);
+                setProposal(false);
+              }}
+            >
+              {Object.entries(fieldLabels).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Replacement text
+            <textarea
+              rows={4}
+              value={replacement}
+              onChange={(e) => {
+                setReplacement(e.target.value);
+                setProposal(false);
+              }}
+              placeholder="Dictate the new field value here, including through Wispr Flow."
+            />
+          </label>
+          <div className="correction-actions">
+            {correctionRecording ? (
+              <button
+                className="secondary"
+                onClick={() =>
+                  void correctionCapture.current
+                    ?.finish()
+                    .then(() => setCorrectionRecording(false))
+                }
+              >
+                Finish correction
+              </button>
+            ) : (
+              <button
+                className="secondary"
+                disabled={!capabilities.speech}
+                onClick={() => void recordCorrection()}
+              >
+                <Mic size={16} />
+                Record replacement
+              </button>
+            )}
+            <span className="small muted">
+              {capabilities.speech
+                ? "Speak only the replacement value."
+                : "Microphone transcription needs a configured speech service. Wispr Flow can dictate into the text box."}
+            </span>
+          </div>
+          {proposal ? (
+            <div className="correction-preview">
+              <small>Current value</small>
+              <p>{draft.fields[correctField].value ?? "Not mentioned"}</p>
+              <small>Proposed replacement</small>
+              <p>{replacement}</p>
+            </div>
+          ) : null}
+          <div className="modal-actions">
+            <button className="secondary" onClick={() => setCorrection(false)}>
+              Cancel
+            </button>
+            <button
+              className="primary"
+              disabled={!replacement.trim() || correctionRecording}
+              onClick={() => {
+                if (!proposal) {
+                  setProposal(true);
+                  return;
+                }
+                change({
+                  ...latest.current,
+                  fields: {
+                    ...latest.current.fields,
+                    [correctField]: editField(
+                      latest.current.fields[correctField],
+                      replacement,
+                    ),
+                  },
+                  reviewComplete: false,
+                });
+                setCorrection(false);
+                onNotify(
+                  "Correction applied to the draft. Save and confirm the updated field.",
+                );
+              }}
+            >
+              {proposal ? (
+                <>
+                  <CheckCircle2 size={16} />
+                  Apply correction
+                </>
+              ) : (
+                "Preview correction"
+              )}
+            </button>
+          </div>
+        </Modal>
+      ) : null}
+    </>
+  );
+}

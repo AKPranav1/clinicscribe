@@ -1,0 +1,267 @@
+"use client";
+import {
+  Mic,
+  Pause,
+  Play,
+  Square,
+  FlaskConical,
+  MessageSquare,
+  AlertCircle,
+  FilePenLine,
+} from "lucide-react";
+import type { Draft, TranscriptSegment } from "@clinicscribe/contracts";
+
+export function TranscriptPanel({
+  draft,
+  onChange,
+  onRecord,
+  onPause,
+  onFinish,
+  onGenerate,
+  onCancel,
+  recording,
+  connecting,
+  busy,
+  speech,
+  seconds,
+  level,
+  replays,
+}: {
+  draft: Draft;
+  onChange: (d: Draft) => void;
+  onRecord: () => void;
+  onPause: () => void;
+  onFinish: () => void;
+  onGenerate: () => void;
+  onCancel: () => void;
+  recording: boolean;
+  connecting: boolean;
+  busy: boolean;
+  speech: boolean;
+  seconds: number;
+  level: number;
+  replays: string[];
+}) {
+  const sample = draft.sourceMode === "sample";
+  const status = connecting
+    ? "Connecting microphone"
+    : recording
+      ? "Listening to consultation"
+      : sample
+        ? "Sample consultation"
+        : draft.transcript.length
+          ? "Transcript ready"
+          : "Ready to capture";
+  return (
+    <section className="transcript-panel">
+      <header className="panel-heading">
+        <div>
+          <span className="panel-icon">
+            <MessageSquare size={19} />
+          </span>
+          <h2>Conversation</h2>
+        </div>
+        <span className="small muted">Original language</span>
+      </header>
+      <div className={`recording-card ${recording ? "is-recording" : ""}`}>
+        <div className="recording-status">
+          <span className="recording-symbol">
+            {sample ? <FlaskConical size={21} /> : <Mic size={21} />}
+          </span>
+          <div>
+            <strong>{status}</strong>
+            <small>
+              {sample
+                ? "Prewritten example · not live transcription"
+                : recording
+                  ? "Speak naturally. The microphone is active."
+                  : "Audio stays temporary. You control the record."}
+            </small>
+          </div>
+          <span className="recording-time">
+            {String(Math.floor(seconds / 60)).padStart(2, "0")}:
+            {String(seconds % 60).padStart(2, "0")}
+          </span>
+        </div>
+        {recording ? (
+          <meter
+            className="audio-meter"
+            min={0}
+            max={1}
+            value={level}
+            aria-label="Microphone level"
+          />
+        ) : null}
+        {!sample && draft.sourceMode === "live" ? (
+          <div className="recording-controls">
+            {connecting ? (
+              <button className="secondary" onClick={onCancel}>
+                Cancel microphone
+              </button>
+            ) : null}
+            {recording ? (
+              <>
+                <button className="secondary" onClick={onPause}>
+                  <Pause size={15} />
+                  Pause
+                </button>
+                <button className="primary" onClick={onFinish}>
+                  <Square size={14} />
+                  Finish recording
+                </button>
+              </>
+            ) : (
+              <button
+                className="primary"
+                onClick={onRecord}
+                disabled={connecting || busy || !speech}
+              >
+                <Play size={15} />
+                {connecting
+                  ? "Connecting…"
+                  : draft.transcript.length
+                    ? "Resume recording"
+                    : "Start microphone"}
+              </button>
+            )}
+          </div>
+        ) : null}
+      </div>
+      {sample ? (
+        <div className="sample-caption">
+          <FlaskConical size={15} />
+          Fictional conversation. The sample form uses prepared example data.
+        </div>
+      ) : null}
+      {draft.sourceMode === "manual" ? (
+        <div className="manual-transcript">
+          <label htmlFor="manual-transcript">Consultation transcript</label>
+          <textarea
+            id="manual-transcript"
+            rows={12}
+            placeholder="Paste the consultation transcript, or use Wispr Flow to dictate here."
+            value={draft.transcript.map((s) => s.text).join("\n")}
+            onChange={(e) => {
+              const segment: TranscriptSegment = {
+                id: `manual-${draft.id}`,
+                sequence: 0,
+                startMs: 0,
+                endMs: 0,
+                text: e.target.value,
+                languageCode: draft.language,
+                speakerId: null,
+                speakerRole: "unknown",
+                final: true,
+              };
+              onChange({
+                ...draft,
+                transcript: e.target.value ? [segment] : [],
+                reviewComplete: false,
+              });
+            }}
+          />
+        </div>
+      ) : (
+        <div className="transcript-lines">
+          {draft.transcript.length ? (
+            draft.transcript.map((s, i) => (
+              <article
+                key={s.id}
+                className={`transcript-line ${s.speakerRole === "doctor" ? "doctor-line" : ""} ${s.final ? "" : "interim"}`}
+              >
+                <div>
+                  <span className="speaker-avatar">
+                    {s.speakerRole === "doctor"
+                      ? "Dr"
+                      : s.speakerRole === "patient"
+                        ? "Pt"
+                        : "?"}
+                  </span>
+                  <span className="speaker-name">
+                    {s.speakerRole === "unknown"
+                      ? "Speaker needs review"
+                      : s.speakerRole === "doctor"
+                        ? "Doctor"
+                        : "Patient"}
+                  </span>
+                  <time>
+                    {String(Math.floor(s.startMs / 60000)).padStart(2, "0")}:
+                    {String(Math.floor(s.startMs / 1000) % 60).padStart(2, "0")}
+                  </time>
+                </div>
+                <p dir="auto">{s.text}</p>
+                {!sample && s.final ? (
+                  <select
+                    aria-label={`Speaker for segment ${i + 1}`}
+                    value={s.speakerRole}
+                    disabled={recording || connecting || busy}
+                    onChange={(e) =>
+                      onChange({
+                        ...draft,
+                        transcript: draft.transcript.map((v) =>
+                          v.id === s.id
+                            ? {
+                                ...v,
+                                speakerRole: e.target
+                                  .value as TranscriptSegment["speakerRole"],
+                              }
+                            : v,
+                        ),
+                        reviewComplete: false,
+                      })
+                    }
+                  >
+                    <option value="unknown">Verify speaker</option>
+                    <option value="doctor">Doctor</option>
+                    <option value="patient">Patient</option>
+                    <option value="other">Other</option>
+                  </select>
+                ) : null}
+              </article>
+            ))
+          ) : (
+            <div className="transcript-empty">
+              <Mic size={30} />
+              <strong>The conversation starts here.</strong>
+              <p>
+                Your transcript will appear as you speak. Review speaker roles
+                after recording.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+      {replays.map((url, i) => (
+        <div className="audio-replay" key={url}>
+          <label>Temporary audio replay {i + 1}</label>
+          <audio controls src={url} aria-label={`Audio replay ${i + 1}`} />
+        </div>
+      ))}
+      {draft.captureGaps.length ? (
+        <div className="inline-warning">
+          <AlertCircle size={17} />
+          <span>
+            Some audio may be missing. Add a correction in the form before
+            approval.
+          </span>
+        </div>
+      ) : null}
+      <div className="transcript-action">
+        <button
+          className="primary wide"
+          onClick={onGenerate}
+          disabled={
+            busy ||
+            connecting ||
+            recording ||
+            !draft.transcript.some((s) => s.final && s.text.trim())
+          }
+        >
+          <FilePenLine size={17} />
+          {busy ? "Preparing…" : "Prepare consultation form"}
+        </button>
+        <p>Suggested entries remain a draft until you review them.</p>
+      </div>
+    </section>
+  );
+}

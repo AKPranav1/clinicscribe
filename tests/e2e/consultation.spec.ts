@@ -1,0 +1,215 @@
+import { test, expect } from "@playwright/test";
+
+test("doctor can autofill, edit, review, submit, and reopen the exact saved record", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Enter demo workspace" }).click();
+  await page.getByRole("button", { name: /Meera Krishnan/ }).click();
+  await page
+    .getByRole("button", { name: "New consultation", exact: true })
+    .click();
+  await page
+    .getByLabel("The patient has agreed to recording and processing.")
+    .check();
+  await page.getByRole("button", { name: "Start sample consultation" }).click();
+  await page.getByRole("button", { name: "Prepare consultation form" }).click();
+  await expect(page.getByLabel("Main complaint", { exact: true })).toHaveValue(
+    "Headache for three days",
+  );
+  await page
+    .getByLabel("Follow-up instructions", { exact: true })
+    .fill("Return next Friday for review.");
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Draft saved");
+  for (const label of [
+    "Main complaint",
+    "Symptom history",
+    "Relevant medical history",
+    "Allergies",
+    "Examination findings",
+    "Doctor’s assessment",
+    "Tests requested",
+    "Follow-up instructions",
+  ]) {
+    await page
+      .getByRole("button", { name: `Confirm ${label}`, exact: true })
+      .click();
+  }
+  await page
+    .getByLabel("I have checked this medication, including missing details.")
+    .check();
+  await page
+    .getByLabel("I acknowledge information marked as not mentioned.")
+    .check();
+  await page
+    .getByLabel("I have reviewed this consultation and its source transcript.")
+    .check();
+  await page
+    .getByRole("button", { name: "Approve and submit", exact: true })
+    .click();
+  await expect(page.getByRole("status")).toContainText(
+    "Consultation submitted successfully",
+  );
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Approved consultation" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Return next Friday for review.", { exact: true }),
+  ).toBeVisible();
+});
+
+test("sample label and approval gate remain visible until review is complete", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Enter demo workspace" }).click();
+  await page.getByRole("button", { name: /Arjun Desai/ }).click();
+  await page
+    .getByRole("button", { name: "New consultation", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Start sample consultation" }),
+  ).toBeDisabled();
+  await page
+    .getByLabel("The patient has agreed to recording and processing.")
+    .check();
+  await page.getByRole("button", { name: "Start sample consultation" }).click();
+  await expect(
+    page.getByText("Sample consultation", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Approve and submit", exact: true }),
+  ).toBeDisabled();
+});
+
+test("warns before leaving unsaved consultation edits", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Enter demo workspace" }).click();
+  await page.getByRole("button", { name: /Lakshmi Rao/ }).click();
+  await page
+    .getByRole("button", { name: "New consultation", exact: true })
+    .click();
+  await page
+    .getByLabel("The patient has agreed to recording and processing.")
+    .check();
+  await page.getByRole("button", { name: "Start sample consultation" }).click();
+  await page
+    .getByLabel("Follow-up instructions", { exact: true })
+    .fill("Unsaved doctor correction");
+  let warned = false;
+  page.on("dialog", async (dialog) => {
+    warned = true;
+    await dialog.dismiss();
+  });
+  await page
+    .getByRole("button", { name: "Patients", exact: true })
+    .first()
+    .click();
+  await expect(
+    page.getByLabel("Follow-up instructions", { exact: true }),
+  ).toHaveValue("Unsaved doctor correction");
+  expect(warned).toBe(true);
+});
+
+test("reopens the current saved draft after viewing a previous visit", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Enter demo workspace" }).click();
+  await page.getByRole("button", { name: /Meera Krishnan/ }).click();
+  await page
+    .getByRole("button", { name: "New consultation", exact: true })
+    .click();
+  await page
+    .getByLabel("The patient has agreed to recording and processing.")
+    .check();
+  await page.getByRole("button", { name: "Start sample consultation" }).click();
+  await expect(page).toHaveURL(/draft=/);
+  const draftId = new URL(page.url()).searchParams.get("draft")!;
+  await page
+    .getByLabel("Follow-up instructions", { exact: true })
+    .fill("Saved revision must survive navigation");
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Draft saved");
+  await page
+    .getByRole("button", {
+      name: /20 Nov 2026 Follow-up consultation Approved/,
+    })
+    .click();
+  await page.getByTestId(`history-draft-${draftId}`).click();
+  await expect(
+    page.getByLabel("Follow-up instructions", { exact: true }),
+  ).toHaveValue("Saved revision must survive navigation");
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Draft saved");
+});
+
+test("a failed save preserves edits and does not announce success", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Enter demo workspace" }).click();
+  await page.getByRole("button", { name: /Rahul Banerjee/ }).click();
+  await page
+    .getByRole("button", { name: "New consultation", exact: true })
+    .click();
+  await page
+    .getByLabel("The patient has agreed to recording and processing.")
+    .check();
+  await page.getByRole("button", { name: "Start sample consultation" }).click();
+  await page
+    .getByLabel("Follow-up instructions", { exact: true })
+    .fill("Keep this correction after failure");
+  await page.route("**/drafts/*", async (route) => {
+    if (route.request().method() === "PATCH")
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({ message: "Storage temporarily unavailable" }),
+      });
+    else await route.continue();
+  });
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "Storage temporarily unavailable",
+  );
+  await expect(
+    page.getByLabel("Follow-up instructions", { exact: true }),
+  ).toHaveValue("Keep this correction after failure");
+});
+
+test("directory and consultation fit phone, tablet, and desktop widths", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Enter demo workspace" }).click();
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+  }
+  await page.getByRole("button", { name: /Fatima Shaikh/ }).click();
+  await page
+    .getByRole("button", { name: "New consultation", exact: true })
+    .click();
+  await page
+    .getByLabel("The patient has agreed to recording and processing.")
+    .check();
+  await page.getByRole("button", { name: "Start sample consultation" }).click();
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    await expect(
+      page.getByLabel("Main complaint", { exact: true }),
+    ).toBeVisible();
+  }
+});

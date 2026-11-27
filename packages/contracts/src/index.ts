@@ -1,0 +1,297 @@
+import { z } from "zod";
+
+export const languages = [
+  ["auto", "Detect automatically", "Auto"],
+  ["en-IN", "English", "English"],
+  ["hi-IN", "Hindi", "हिन्दी"],
+  ["bn-IN", "Bengali", "বাংলা"],
+  ["te-IN", "Telugu", "తెలుగు"],
+  ["mr-IN", "Marathi", "मराठी"],
+  ["ta-IN", "Tamil", "தமிழ்"],
+  ["ur-IN", "Urdu", "اردو"],
+  ["gu-IN", "Gujarati", "ગુજરાતી"],
+  ["kn-IN", "Kannada", "ಕನ್ನಡ"],
+  ["ml-IN", "Malayalam", "മലയാളം"],
+  ["or-IN", "Odia", "ଓଡ଼ିଆ"],
+  ["pa-IN", "Punjabi", "ਪੰਜਾਬੀ"],
+  ["as-IN", "Assamese", "অসমীয়া"],
+  ["ne-IN", "Nepali", "नेपाली"],
+  ["kok-IN", "Konkani", "कोंकणी"],
+  ["ks-IN", "Kashmiri", "کٲشُر"],
+  ["sd-IN", "Sindhi", "سنڌي"],
+  ["sa-IN", "Sanskrit", "संस्कृतम्"],
+  ["sat-IN", "Santali", "ᱥᱟᱱᱛᱟᱲᱤ"],
+  ["mni-IN", "Manipuri", "মৈতৈলোন্"],
+  ["brx-IN", "Bodo", "बड़ो"],
+  ["mai-IN", "Maithili", "मैथिली"],
+  ["doi-IN", "Dogri", "डोगरी"],
+] as const;
+export const languageSchema = z
+  .string()
+  .refine((v) => languages.some((l) => l[0] === v), "Unsupported language");
+export const fieldLabels = {
+  complaint: "Main complaint",
+  history: "Symptom history",
+  pastHistory: "Relevant medical history",
+  allergies: "Allergies",
+  findings: "Examination findings",
+  assessment: "Doctor’s assessment",
+  tests: "Tests requested",
+  followUp: "Follow-up instructions",
+} as const;
+export type FieldKey = keyof typeof fieldLabels;
+export const fieldKeys = Object.keys(fieldLabels) as FieldKey[];
+export const evidenceSchema = z
+  .object({ segmentId: z.string().min(1), quote: z.string().min(1).max(10000) })
+  .strict();
+export const fieldSchema = z
+  .object({
+    id: z.string(),
+    value: z.string().max(10000).nullable(),
+    evidence: z.array(evidenceSchema).max(100),
+    origin: z.enum(["ai", "doctor", "sample"]),
+    review: z.enum(["pending", "confirmed"]),
+    flags: z.array(z.string().max(300)).max(30),
+  })
+  .strict();
+export type SuggestedField = z.infer<typeof fieldSchema>;
+export type EvidenceRef = z.infer<typeof evidenceSchema>;
+export const segmentSchema = z
+  .object({
+    id: z.string().min(1).max(100),
+    sequence: z.number().int().nonnegative(),
+    startMs: z.number().nonnegative(),
+    endMs: z.number().nonnegative(),
+    text: z.string().max(15000),
+    languageCode: z.string(),
+    speakerId: z.string().nullable(),
+    speakerRole: z.enum(["doctor", "patient", "other", "unknown"]),
+    final: z.boolean(),
+  })
+  .strict();
+export type TranscriptSegment = z.infer<typeof segmentSchema>;
+export const medicationSchema = z
+  .object({
+    id: z.string(),
+    category: z.enum(["historical", "doctor-prescribed", "unclear"]),
+    confirmed: z.boolean(),
+    name: fieldSchema,
+    dose: fieldSchema,
+    unit: fieldSchema,
+    route: fieldSchema,
+    frequency: fieldSchema,
+    duration: fieldSchema,
+  })
+  .strict();
+export type Medication = z.infer<typeof medicationSchema>;
+export const medicationKeys = [
+  "name",
+  "dose",
+  "unit",
+  "route",
+  "frequency",
+  "duration",
+] as const;
+export const noteSchema = z
+  .object({
+    fields: z
+      .object({
+        complaint: fieldSchema,
+        history: fieldSchema,
+        pastHistory: fieldSchema,
+        allergies: fieldSchema,
+        findings: fieldSchema,
+        assessment: fieldSchema,
+        tests: fieldSchema,
+        followUp: fieldSchema,
+      })
+      .strict(),
+    medications: z.array(medicationSchema).max(40),
+  })
+  .strict();
+export type Note = z.infer<typeof noteSchema>;
+export const draftPatchSchema = z
+  .object({
+    fields: noteSchema.shape.fields.partial().optional(),
+    medications: z.array(medicationSchema).max(40).optional(),
+    transcript: z.array(segmentSchema).max(2000).optional(),
+    captureGaps: z.array(z.string().max(300)).max(100).optional(),
+    reviewComplete: z.boolean().optional(),
+    unknownsAcknowledged: z.boolean().optional(),
+    gapsAcknowledged: z.boolean().optional(),
+    gapResolution: z.string().max(5000).optional(),
+  })
+  .strict();
+export type DraftPatch = z.infer<typeof draftPatchSchema>;
+export type DoctorContext = {
+  doctorId: string;
+  clinicId: string;
+  mode: "demo" | "clinic";
+  token?: string;
+};
+export type Patient = {
+  id: string;
+  clinicId: string;
+  name: string;
+  age: number;
+  sex: string;
+  language: string;
+  initials: string;
+  lastVisit: string | null;
+  concern: string;
+};
+export type Draft = Note & {
+  id: string;
+  patientId: string;
+  clinicId: string;
+  doctorId: string;
+  revision: number;
+  status: "draft" | "approved";
+  sourceMode: "sample" | "live" | "manual";
+  language: string;
+  noteLanguage: string;
+  consentId: string;
+  consentAt: string;
+  consentPolicy: string;
+  transcript: TranscriptSegment[];
+  captureGaps: string[];
+  gapsAcknowledged: boolean;
+  gapResolution?: string;
+  unknownsAcknowledged: boolean;
+  reviewComplete: boolean;
+  createdAt: string;
+  updatedAt: string;
+  model: string;
+  approvedVisitId?: string;
+};
+export type Visit = Draft & {
+  id: string;
+  draftId: string;
+  status: "approved";
+  approvedAt: string;
+  idempotencyKey: string;
+};
+export type ClinicState = {
+  version: number;
+  patients: Patient[];
+  drafts: Draft[];
+  visits: Visit[];
+};
+export type Capabilities = {
+  extractionProvider?: "none" | "gemini" | "ollama";
+  mode: "demo" | "clinic";
+  speech: boolean;
+  extraction: boolean;
+  languages: typeof languages;
+  testedLanguages: string[];
+  limits: { maxMinutes: number };
+  auth: { url: string; anonKey: string } | null;
+};
+export type StartInput = {
+  patientId: string;
+  consent: boolean;
+  language: string;
+  noteLanguage: string;
+  sourceMode: Draft["sourceMode"];
+};
+export function blankField(id: string): SuggestedField {
+  return {
+    id,
+    value: null,
+    evidence: [],
+    origin: "ai",
+    review: "pending",
+    flags: [],
+  };
+}
+export function emptyNote(): Note {
+  return {
+    fields: Object.fromEntries(
+      fieldKeys.map((k) => [k, blankField(k)]),
+    ) as Note["fields"],
+    medications: [],
+  };
+}
+export function validateEvidence(
+  refs: EvidenceRef[],
+  segments: { id: string; text: string }[],
+): boolean {
+  return refs.every(
+    (ref) =>
+      ref.quote.trim().length > 0 &&
+      segments.some(
+        (s) => s.id === ref.segmentId && s.text.includes(ref.quote),
+      ),
+  );
+}
+export function mergeTranscript(
+  current: TranscriptSegment[],
+  event: TranscriptSegment,
+): TranscriptSegment[] {
+  const existing = current.find((s) => s.id === event.id);
+  if (existing?.final && !event.final) return current;
+  return [...current.filter((s) => s.id !== event.id), event].sort(
+    (a, b) => a.sequence - b.sequence,
+  );
+}
+export function resamplePcm(
+  input: Float32Array,
+  sampleRate: number,
+): Int16Array {
+  if (!Number.isFinite(sampleRate) || sampleRate < 8000)
+    throw new Error("Invalid sample rate");
+  const ratio = sampleRate / 16000,
+    output = new Int16Array(Math.floor(input.length / ratio));
+  for (let i = 0; i < output.length; i++) {
+    const start = Math.floor(i * ratio),
+      end = Math.min(
+        input.length,
+        Math.max(start + 1, Math.floor((i + 1) * ratio)),
+      );
+    let value = 0;
+    for (let j = start; j < end; j++) value += input[j];
+    value = Math.max(-1, Math.min(1, value / (end - start)));
+    output[i] = Math.round(value < 0 ? value * 32768 : value * 32767);
+  }
+  return output;
+}
+export function editField(
+  field: SuggestedField,
+  value: string,
+): SuggestedField {
+  return {
+    ...field,
+    value: value.trim() ? value : null,
+    origin: "doctor",
+    review: "pending",
+    flags: [],
+  };
+}
+type ApprovalInput = {
+  reviewComplete: boolean;
+  unknownsAcknowledged: boolean;
+  fields: Record<string, { review: string; flags: string[] }>;
+  medications: ({ confirmed: boolean } & Partial<Medication>)[];
+  captureGaps: string[];
+  gapsAcknowledged: boolean;
+  gapResolution?: string;
+};
+export function canApprove(d: ApprovalInput): boolean {
+  return (
+    d.reviewComplete &&
+    d.unknownsAcknowledged &&
+    Object.values(d.fields).every(
+      (f) => f.review === "confirmed" && f.flags.length === 0,
+    ) &&
+    d.medications.every(
+      (m) =>
+        m.confirmed &&
+        medicationKeys.every(
+          (k) =>
+            !m[k] || (m[k]!.review === "confirmed" && m[k]!.flags.length === 0),
+        ),
+    ) &&
+    (d.captureGaps.length === 0 ||
+      (d.gapsAcknowledged && Boolean(d.gapResolution?.trim())))
+  );
+}

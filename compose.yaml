@@ -1,0 +1,25 @@
+services:
+  clinicscribe:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://127.0.0.1:4000}
+    ports:
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:4000:4000"
+    environment:
+      APP_MODE: ${APP_MODE:-demo}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://127.0.0.1:3000}
+      SPEECH_PROVIDER: ${SPEECH_PROVIDER:-none}
+      EXTRACTION_PROVIDER: ${EXTRACTION_PROVIDER:-none}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+    volumes:
+      - clinic-demo-data:/app/data
+volumes:
+  clinic-demo-data:

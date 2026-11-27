@@ -1,0 +1,108 @@
+# Setup and optional providers
+
+## Run the free local demonstration
+
+Requirements: Node.js 24 LTS and npm. No API key, external account, or Docker is required.
+
+1. Run `npm ci` in the repository root.
+2. Run `npm run dev`.
+3. Open http://127.0.0.1:3000 and select **Enter demo workspace**.
+
+The default configuration makes no speech or AI API requests. It uses fictional patients, prepared sample transcripts, a deterministic sample form, and a local JSON file at `data/clinicscribe.json`. The file is ignored by Git. Use one API server process with this demo file; it is not a distributed database.
+
+## Where keys go later
+
+Copy the root `.env.example` to a new root `.env`. The file belongs beside `package.json`, not inside `apps/web`. Restart `npm run dev` after changing it. `.env` is ignored by both Git and Docker's build context. Never put secret values in a `NEXT_PUBLIC_` variable or commit them.
+
+Leave `APP_MODE=demo` while testing with fictional data. Speech, extraction, and storage choices are independent.
+
+### Speech: optional Sarvam
+
+Set these values only when ready to use your account:
+
+```dotenv
+SPEECH_PROVIDER=sarvam
+SARVAM_API_KEY=your_key_here
+```
+
+The live microphone option and correction microphone then become available. Audio travels from the browser to the server and then to Sarvam; the API key remains server-side. Speech uses the documented Saaras v4 realtime endpoint and PCM format. Real service compatibility, medical vocabulary, accents, and code mixing still need credentialed testing.
+
+Sarvam currently documents signup credits, not unlimited free transcription. Check your available credits and usage dashboard. Do not enable billing or buy credits just to run the sample demonstration.
+
+### Extraction: free local Ollama option
+
+Install Ollama from its official site and download a model supported by your hardware, for example `ollama pull qwen3:8b`. Model downloads require disk space; inference uses your computer's memory and CPU/GPU. There is no hosted API usage charge for local inference, but speed and extraction quality depend on the model and machine.
+
+```dotenv
+EXTRACTION_PROVIDER=ollama
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=qwen3:8b
+```
+
+Keep Ollama bound to your own machine. This adapter uses `/api/chat` with a JSON schema, validates source quotes, and refuses invalid output. It does not silently send failed requests to Gemini. Paste a fictional transcript through **Paste a transcript**, or use Wispr Flow to dictate into that input. Sample consultations continue to use their labelled prepared output so the demonstration remains predictable.
+
+### Extraction: optional Gemini
+
+```dotenv
+EXTRACTION_PROVIDER=gemini
+GEMINI_API_KEY=your_key_here
+GEMINI_MODEL=gemini-2.5-flash
+```
+
+The model value is configurable. Select a currently available, structured-output-capable model in your API account; availability and free quotas can change. The example model is not a guarantee of ongoing access or free usage. A Gemini app subscription does not establish an API allowance.
+
+Gemini's free API tier has limited model access and different data-use terms from its paid tier. Keep all evaluation data fictional. Switching to a paid API account or model requires no change to the consultation interface.
+
+### Records: optional Supabase
+
+```dotenv
+APP_MODE=clinic
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_ANON_KEY=your_publishable_anon_key
+```
+
+The anon/publishable key is intentionally public; do not use a service-role key. The server authenticates the doctor and accesses records using their user token and database RLS.
+
+1. Apply `supabase/migrations/001_clinic_records.sql` in your project's SQL editor.
+2. Create a test doctor through Supabase Auth. Do not use real patient data.
+3. As the project administrator, create a clinic and assign the test user's Auth UUID:
+
+```sql
+insert into public.clinics(name) values ('Fictional Clinic') returning id;
+-- Replace both UUID placeholders with the IDs from your project.
+insert into public.clinic_members(user_id,clinic_id)
+values ('TEST_AUTH_USER_UUID','CLINIC_UUID');
+insert into public.clinic_records(clinic_id) values ('CLINIC_UUID');
+```
+
+4. Restart the app and sign in with the test doctor's email and password. Demo session creation is disabled in clinic mode.
+
+The migration uses a single clinic aggregate with compare-and-swap writes, membership-scoped reads, and immutable approved visits. This deliberately simple prototype storage is not a production hospital schema. Supabase setup and RLS must be verified with two independent test accounts before using that mode. The migration has not been executed in this workspace because no project or local Docker runtime was configured.
+
+## Build, tests, and packaging
+
+```sh
+npm test
+npm run lint
+npm run typecheck
+npm run test:e2e
+npm run build
+```
+
+The Windows browser tests use installed Google Chrome. On Linux run `npx playwright install --with-deps chromium` first. Browser tests should use synthetic demo records and an isolated data file; see `playwright.config.ts`.
+
+Development output is `.next`; production output is `.next-production`, so production builds do not overwrite a running development preview. Run `npm start` after building.
+
+If Docker is available, `docker compose up --build` exposes the app on local ports 3000 and 4000 and retains demo records in a named volume. On Docker Desktop, the local Ollama service uses `host.docker.internal`; Linux needs an equivalent host-network route. Docker packaging is supplied but has not been executed here.
+
+For an eventual hosted deployment, use HTTPS and a persistent server supporting WebSocket upgrades. Keep the API under the same site as the frontend so session cookies work. A reverse proxy can forward `/api/*` to port 4000 (stripping `/api`) and other requests to port 3000. Set `NEXT_PUBLIC_API_URL` to the public API address at build time, and `WEB_ORIGIN` to the exact frontend origin. Do not place the speech proxy in a short-lived serverless function.
+
+## Provider references
+
+- Speech API: https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/realtime-streaming
+- Sarvam credits/pricing: https://docs.sarvam.ai/api/getting-started/pricing
+- Local structured output: https://docs.ollama.com/capabilities/structured-outputs
+- Gemini API pricing and data-use tiers: https://ai.google.dev/gemini-api/docs/pricing
+- Supabase plans: https://supabase.com/pricing
+
+Checked during implementation on 27 November 2026. Account-specific availability must still be checked before enabling a provider.

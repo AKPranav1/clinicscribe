@@ -1,0 +1,55 @@
+{
+  "name": "clinicscribe",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently --kill-others -n api,web \"npm run dev:server\" \"npm run dev:web\"",
+    "dev:web": "node scripts/run-next.mjs dev apps/web --hostname 127.0.0.1",
+    "dev:server": "tsx watch --env-file-if-exists=.env apps/server/src/index.ts",
+    "build": "node scripts/run-next.mjs build apps/web",
+    "start": "concurrently --kill-others \"tsx --env-file-if-exists=.env apps/server/src/index.ts\" \"node scripts/run-next.mjs start apps/web\"",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "typecheck": "node scripts/run-next.mjs typegen apps/web && tsc --noEmit && tsc --noEmit -p apps/web/tsconfig.json",
+    "lint": "eslint .",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "@clinicscribe/contracts": "*",
+    "@fastify/cors": "^11.0.0",
+    "@fastify/rate-limit": "^10.0.0",
+    "@fastify/websocket": "^11.0.0",
+    "@google/genai": "3.6.1",
+    "@supabase/supabase-js": "2.119.2",
+    "fastify": "5.12.8",
+    "lucide-react": "^0.468.0",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "ws": "^8.18.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@playwright/test": "^1.58.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/ws": "^8.5.0",
+    "concurrently": "^9.0.0",
+    "eslint": "^9.0.0",
+    "eslint-config-next": "16.4.6",
+    "prettier": "3.10.1",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.0.0",
+    "vitest": "5.1.2"
+  }
+}
