@@ -213,3 +213,100 @@ test("directory and consultation fit phone, tablet, and desktop widths", async (
     ).toBeVisible();
   }
 });
+
+test("keyboard review approves an edited field without bouncing, then amends the record", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Enter demo workspace" }).click();
+  await page.getByRole("button", { name: /Arjun Desai/ }).click();
+  await page
+    .getByRole("button", { name: "New consultation", exact: true })
+    .click();
+  await page
+    .getByLabel("The patient has agreed to recording and processing.")
+    .check();
+  await page.getByRole("button", { name: "Start sample consultation" }).click();
+  await page.getByRole("button", { name: "Prepare consultation form" }).click();
+  await expect(page.getByLabel("Main complaint", { exact: true })).toHaveValue(
+    "Headache for three days",
+  );
+  await page
+    .getByLabel("Follow-up instructions", { exact: true })
+    .fill("Return in five days.");
+  await page.getByLabel("Main complaint", { exact: true }).focus();
+  for (let i = 0; i < 8; i++) await page.keyboard.press("Control+Enter");
+  await expect(page.getByText(/^Confirm:/)).toHaveCount(0);
+  await page
+    .getByLabel("I have checked this medication, including missing details.")
+    .check();
+  await page
+    .getByLabel("I acknowledge information marked as not mentioned.")
+    .check();
+  await page
+    .getByLabel("I have reviewed this consultation and its source transcript.")
+    .check();
+  await page
+    .getByRole("button", { name: "Approve and submit", exact: true })
+    .click();
+  await expect(page.getByRole("status")).toContainText(
+    "Consultation submitted successfully",
+  );
+  await expect(page.getByText("Return in five days.")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Print or save as PDF" }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Amend this record" }).click();
+  await page
+    .getByLabel("Reason for the amendment")
+    .fill("Patient called to report a penicillin allergy.");
+  await page.getByRole("button", { name: "Start amendment" }).click();
+  await expect(page.getByText(/Amending an approved record/)).toBeVisible();
+  await expect(page.getByText(/Previous visits/)).toBeVisible();
+  await page.getByLabel("Allergies", { exact: true }).fill("Penicillin (rash)");
+  await page.getByLabel("Main complaint", { exact: true }).focus();
+  for (let i = 0; i < 8; i++) await page.keyboard.press("Control+Enter");
+  await page
+    .getByLabel("I have checked this medication, including missing details.")
+    .check();
+  await page
+    .getByLabel("I acknowledge information marked as not mentioned.")
+    .check();
+  await page
+    .getByLabel("I have reviewed this consultation and its source transcript.")
+    .check();
+  await page
+    .getByRole("button", { name: "Approve and submit", exact: true })
+    .click();
+  await expect(page.getByText(/^Amendment of the record from/)).toBeVisible();
+  await expect(page.getByText("Penicillin (rash)")).toBeVisible();
+  await page.getByRole("button", { name: "View the original" }).click();
+  await expect(page.getByText(/This record was amended on/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Amend this record" }),
+  ).toHaveCount(0);
+});
+
+test("autosaves draft edits so they survive a reload", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Enter demo workspace" }).click();
+  await page.getByRole("button", { name: /Fatima Shaikh/ }).click();
+  await page
+    .getByRole("button", { name: "New consultation", exact: true })
+    .click();
+  await page
+    .getByLabel("The patient has agreed to recording and processing.")
+    .check();
+  await page.getByRole("button", { name: "Start sample consultation" }).click();
+  await page
+    .getByLabel("Tests requested", { exact: true })
+    .fill("Complete blood count");
+  await expect(page.getByText("Draft saved", { exact: true })).toBeVisible({
+    timeout: 10000,
+  });
+  await page.reload();
+  await expect(page.getByLabel("Tests requested", { exact: true })).toHaveValue(
+    "Complete blood count",
+  );
+});
