@@ -9,7 +9,12 @@ export type CaptureEvents = {
 export type CaptureSession = {
   finish: () => Promise<void>;
   dispose: () => void;
+  /** Stops capturing and sending audio but keeps the speech session open. */
+  pause: () => Promise<void>;
+  resume: () => Promise<void>;
 };
+/** Silence sent on pause so the speech service can close the utterance. */
+const PAUSE_FLUSH_MS = 1000;
 export async function captureAudio(
   url: string,
   events: CaptureEvents,
@@ -25,7 +30,8 @@ export async function captureAudio(
     resolveFinish: () => void = () => {};
   const chunks: Blob[] = [];
   let bytes = 0;
-  let disposed = false;
+  let disposed = false,
+    paused = false;
   const dispose = () => {
     if (disposed) return;
     disposed = true;
@@ -107,7 +113,7 @@ export async function captureAudio(
     node.connect(mute);
     mute.connect(context.destination);
     node.port.onmessage = (e: MessageEvent<Float32Array>) => {
-      if (signal.aborted) return;
+      if (signal.aborted || paused) return;
       const samples = e.data;
       let energy = 0;
       for (const value of samples) energy += value * value;
@@ -168,6 +174,26 @@ export async function captureAudio(
     await context.resume();
     return {
       dispose,
+      pause: async () => {
+        if (paused || disposed) return;
+        paused = true;
+        events.onLevel(0);
+        stream?.getAudioTracks?.().forEach((t) => (t.enabled = false));
+        if (recorder?.state === "recording") recorder.pause();
+        if (socket.readyState === WebSocket.OPEN) {
+          const chunk = new Int16Array(1600); // 100 ms at 16 kHz
+          for (let sent = 0; sent < PAUSE_FLUSH_MS; sent += 100)
+            socket.send(chunk.buffer.slice(0));
+        }
+        if (context && context.state === "running") await context.suspend();
+      },
+      resume: async () => {
+        if (!paused || disposed) return;
+        stream?.getAudioTracks?.().forEach((t) => (t.enabled = true));
+        if (context && context.state === "suspended") await context.resume();
+        if (recorder?.state === "paused") recorder.resume();
+        paused = false;
+      },
       finish: async () => {
         node?.disconnect();
         stream?.getTracks().forEach((t) => t.stop());

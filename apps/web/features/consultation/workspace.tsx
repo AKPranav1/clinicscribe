@@ -40,6 +40,7 @@ export function ConsultationWorkspace({
     [busy, setBusy] = useState(false),
     [dirty, setDirty] = useState(false),
     [recording, setRecording] = useState(false),
+    [paused, setPaused] = useState(false),
     [connecting, setConnecting] = useState(false),
     [seconds, setSeconds] = useState(0),
     [level, setLevel] = useState(0),
@@ -101,10 +102,10 @@ export function ConsultationWorkspace({
     [],
   );
   useEffect(() => {
-    if (!recording) return;
+    if (!recording || paused) return;
     const timer = setInterval(() => setSeconds((v) => v + 1), 1000);
     return () => clearInterval(timer);
-  }, [recording]);
+  }, [recording, paused]);
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
       if (dirty || recording || connecting) {
@@ -288,6 +289,7 @@ export function ConsultationWorkspace({
           onLevel: setLevel,
           onStopped: () => {
             setRecording(false);
+            setPaused(false);
             setConnecting(false);
           },
           onReplay: (blob) => {
@@ -310,6 +312,25 @@ export function ConsultationWorkspace({
       setConnecting(false);
     }
   };
+  const togglePause = async () => {
+    const session = capture.current;
+    if (!session) return;
+    try {
+      if (paused) {
+        await session.resume();
+        setPaused(false);
+      } else {
+        await session.pause();
+        setPaused(true);
+        if (dirtyRef.current) autosave();
+      }
+    } catch {
+      onNotify(
+        "Could not change the microphone state. Finish and resume recording.",
+        true,
+      );
+    }
+  };
   const stopRecording = async () => {
     setConnecting(true);
     try {
@@ -328,6 +349,7 @@ export function ConsultationWorkspace({
     } finally {
       setConnecting(false);
       setRecording(false);
+      setPaused(false);
     }
   };
   const recordCorrection = async () => {
@@ -409,7 +431,7 @@ export function ConsultationWorkspace({
           draft={draft}
           onChange={change}
           onRecord={() => void startRecording()}
-          onPause={() => void stopRecording()}
+          onPause={() => void togglePause()}
           onFinish={() => void stopRecording()}
           onGenerate={generate}
           onCancel={() => {
@@ -419,6 +441,7 @@ export function ConsultationWorkspace({
             setRecording(false);
           }}
           recording={recording}
+          paused={paused}
           connecting={connecting}
           busy={busy}
           speech={capabilities.speech}

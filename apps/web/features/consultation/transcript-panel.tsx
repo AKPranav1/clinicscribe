@@ -24,6 +24,7 @@ export function TranscriptPanel({
   onGenerate,
   onCancel,
   recording,
+  paused,
   connecting,
   busy,
   speech,
@@ -39,6 +40,7 @@ export function TranscriptPanel({
   onGenerate: () => void;
   onCancel: () => void;
   recording: boolean;
+  paused: boolean;
   connecting: boolean;
   busy: boolean;
   speech: boolean;
@@ -49,13 +51,15 @@ export function TranscriptPanel({
   const sample = draft.sourceMode === "sample";
   const status = connecting
     ? "Connecting microphone"
-    : recording
-      ? "Listening to consultation"
-      : sample
-        ? "Sample consultation"
-        : draft.transcript.length
-          ? "Transcript ready"
-          : "Ready to capture";
+    : recording && paused
+      ? "Paused — microphone off"
+      : recording
+        ? "Listening to consultation"
+        : sample
+          ? "Sample consultation"
+          : draft.transcript.length
+            ? "Transcript ready"
+            : "Ready to capture";
   return (
     <section className="transcript-panel">
       <header className="panel-heading">
@@ -67,7 +71,9 @@ export function TranscriptPanel({
         </div>
         <span className="small muted">Original language</span>
       </header>
-      <div className={`recording-card ${recording ? "is-recording" : ""}`}>
+      <div
+        className={`recording-card ${recording && !paused ? "is-recording" : ""}`}
+      >
         <div className="recording-status">
           <span className="recording-symbol">
             {sample ? <FlaskConical size={21} /> : <Mic size={21} />}
@@ -77,9 +83,11 @@ export function TranscriptPanel({
             <small>
               {sample
                 ? "Prewritten example · not live transcription"
-                : recording
-                  ? "Speak naturally. The microphone is active."
-                  : "Audio stays temporary. You control the record."}
+                : recording && paused
+                  ? "No audio is captured while paused. Resume to continue."
+                  : recording
+                    ? "Speak naturally. The microphone is active."
+                    : "Audio stays temporary. You control the record."}
             </small>
           </div>
           <span className="recording-time">
@@ -87,7 +95,7 @@ export function TranscriptPanel({
             {String(seconds % 60).padStart(2, "0")}
           </span>
         </div>
-        {recording ? (
+        {recording && !paused ? (
           <meter
             className="audio-meter"
             min={0}
@@ -106,8 +114,8 @@ export function TranscriptPanel({
             {recording ? (
               <>
                 <button className="secondary" onClick={onPause}>
-                  <Pause size={15} />
-                  Pause
+                  {paused ? <Play size={15} /> : <Pause size={15} />}
+                  {paused ? "Resume" : "Pause"}
                 </button>
                 <button className="primary" onClick={onFinish}>
                   <Square size={14} />
