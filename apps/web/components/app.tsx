@@ -643,6 +643,7 @@ export default function ClinicApp() {
                       key={draft.id}
                       initial={draft}
                       capabilities={capabilities}
+                      visits={visits}
                       onNotify={notify}
                       onApproved={(v) => {
                         openVisit(v, true);

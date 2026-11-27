@@ -20,17 +20,20 @@ import { captureAudio, type CaptureSession } from "../../lib/audio/capture";
 import { Modal } from "../../components/modal";
 import { ConsultationForm } from "./consultation-form";
 import { TranscriptPanel } from "./transcript-panel";
+import { PreviousVisits } from "./previous-visits";
 import { speakFeedback } from "../../lib/feedback";
 
 export function ConsultationWorkspace({
   initial,
   capabilities,
+  visits = [],
   onApproved,
   onNotify,
   onUnsavedChange,
 }: {
   initial: Draft;
   capabilities: Capabilities;
+  visits?: Visit[];
   onApproved: (v: Visit) => void;
   onNotify: (message: string, error?: boolean) => void;
   onUnsavedChange: (value: boolean) => void;
@@ -435,6 +438,7 @@ export function ConsultationWorkspace({
         />
         Spoken updates after the consultation
       </label>
+      <PreviousVisits visits={visits} />
       <div className="consultation-grid">
         <TranscriptPanel
           draft={draft}
