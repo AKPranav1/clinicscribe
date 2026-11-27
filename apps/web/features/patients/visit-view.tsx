@@ -1,10 +1,18 @@
 "use client";
 import { useState } from "react";
-import { CheckCircle2, FilePenLine, FileText, History } from "lucide-react";
+import {
+  CheckCircle2,
+  FilePenLine,
+  FileText,
+  History,
+  Printer,
+} from "lucide-react";
 import {
   fieldKeys,
   fieldLabels,
   medicationKeys,
+  languages,
+  type Patient,
   type Visit,
 } from "@clinicscribe/contracts";
 import { formatDate } from "../../lib/api";
@@ -12,12 +20,14 @@ import { Modal } from "../../components/modal";
 export function VisitView({
   visit,
   visits,
+  patient,
   busy,
   onAmend,
   onOpenVisit,
 }: {
   visit: Visit;
   visits: Visit[];
+  patient: Patient;
   busy: boolean;
   onAmend: (reason: string) => void;
   onOpenVisit: (v: Visit) => void;
@@ -30,6 +40,43 @@ export function VisitView({
       : undefined;
   return (
     <section className="approved-visit">
+      <header className="print-only print-header">
+        <h1>Consultation record</h1>
+        <dl>
+          <div>
+            <dt>Patient</dt>
+            <dd>{patient.name}</dd>
+          </div>
+          <div>
+            <dt>Age / sex</dt>
+            <dd>
+              {patient.age} years · {patient.sex}
+            </dd>
+          </div>
+          <div>
+            <dt>Patient ID</dt>
+            <dd>{patient.id.slice(-8).toUpperCase()}</dd>
+          </div>
+          <div>
+            <dt>Approved</dt>
+            <dd>{formatDate(visit.approvedAt)}</dd>
+          </div>
+          <div>
+            <dt>Record language</dt>
+            <dd>
+              {languages.find((l) => l[0] === visit.noteLanguage)?.[1] ??
+                visit.noteLanguage}
+            </dd>
+          </div>
+          <div>
+            <dt>Record ID</dt>
+            <dd>{visit.id.slice(0, 8)}</dd>
+          </div>
+        </dl>
+        {visit.sourceMode === "sample" ? (
+          <p>Fictional sample record. Not for clinical use.</p>
+        ) : null}
+      </header>
       {supersededBy ? (
         <div className="inline-warning amendment-banner">
           <History size={17} />
@@ -126,6 +173,20 @@ export function VisitView({
       <div className="record-end">
         <CheckCircle2 size={15} />
         Reviewed and approved by the doctor
+      </div>
+      <p className="print-only print-footer">
+        Reviewed and approved by the treating doctor in ClinicScribe on{" "}
+        {formatDate(visit.approvedAt)}. Printed{" "}
+        {formatDate(new Date().toISOString())}.
+        {supersededBy
+          ? " This version has since been amended. Check the latest record."
+          : ""}
+      </p>
+      <div className="visit-actions">
+        <button className="secondary" onClick={() => window.print()}>
+          <Printer size={16} />
+          Print or save as PDF
+        </button>
       </div>
       {!supersededBy ? (
         <div className="visit-actions">

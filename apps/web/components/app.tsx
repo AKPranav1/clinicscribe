@@ -657,6 +657,7 @@ export default function ClinicApp() {
                       key={visit.id}
                       visit={visit}
                       visits={visits}
+                      patient={patient}
                       busy={busy}
                       onAmend={(reason) => amendVisit(visit, reason)}
                       onOpenVisit={(v) => openVisit(v)}

@@ -2356,3 +2356,79 @@ kbd {
     animation: none !important;
   }
 }
+.print-only {
+  display: none;
+}
+@media print {
+  @page {
+    margin: 16mm;
+  }
+  body,
+  .app-shell,
+  .main-column {
+    background: #fff !important;
+  }
+  .sidebar,
+  .topbar,
+  .history-rail,
+  .patient-heading,
+  .notice,
+  .app-footer,
+  .skip-link,
+  .visit-actions,
+  .amendment-banner button,
+  .amendment-note button,
+  [role="status"] {
+    display: none !important;
+  }
+  .app-shell,
+  .patient-layout,
+  .patient-workspace,
+  .consultation-content,
+  main {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+  .approved-visit {
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+  .print-only {
+    display: block;
+  }
+  .print-header {
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #999;
+  }
+  .print-header h1 {
+    margin: 0 0 8px;
+    font-size: 1.3rem;
+  }
+  .print-header dl {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px 16px;
+    margin: 0;
+  }
+  .print-header dt {
+    font-size: 0.75rem;
+    color: #555;
+  }
+  .print-header dd {
+    margin: 0;
+  }
+  .print-footer {
+    margin-top: 18px;
+    font-size: 0.8rem;
+    color: #555;
+  }
+  .approved-fields > div,
+  .approved-medication {
+    break-inside: avoid;
+  }
+}
