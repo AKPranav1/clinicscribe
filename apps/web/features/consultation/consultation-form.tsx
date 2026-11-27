@@ -69,6 +69,40 @@ export function ConsultationForm({
     target?.scrollIntoView({ block: "center", behavior: "smooth" });
     target?.focus({ preventScroll: true });
   };
+  const confirmField = (key: FieldKey) =>
+    onChange({
+      ...draft,
+      fields: {
+        ...draft.fields,
+        [key]: { ...draft.fields[key], review: "confirmed", flags: [] },
+      },
+    });
+  /** Focuses the next item needing review after `after`, wrapping around. */
+  const focusNext = (after?: FieldKey, skip?: FieldKey) => {
+    const start = after ? fieldKeys.indexOf(after) + 1 : 0;
+    const ordered = [...fieldKeys.slice(start), ...fieldKeys.slice(0, start)];
+    const key = ordered.find((k) => k !== skip && blockedFields.has(k));
+    if (key) return focusFirst([key], []);
+    if (blockers.medications.length)
+      return focusFirst([], blockers.medications);
+    const check = document.querySelector<HTMLElement>(".review-checks input");
+    check?.scrollIntoView({ block: "center", behavior: "smooth" });
+    check?.focus({ preventScroll: true });
+  };
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const id = (e.target as HTMLElement).id ?? "";
+    const current = id.startsWith("field-")
+      ? (id.slice(6) as FieldKey)
+      : undefined;
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && current) {
+      e.preventDefault();
+      confirmField(current);
+      focusNext(current, current);
+    } else if (e.altKey && e.key.toLowerCase() === "n") {
+      e.preventDefault();
+      focusNext(current);
+    }
+  };
   useEffect(() => {
     if (attention.nonce) focusFirst(attention.fields, attention.medications);
     // Focus only when the workspace raises a new attention request.
@@ -117,7 +151,7 @@ export function ConsultationForm({
       ),
     });
   return (
-    <section className="form-panel">
+    <section className="form-panel" onKeyDown={onKeyDown}>
       <header className="panel-heading">
         <div>
           <span className="panel-icon">
@@ -164,15 +198,7 @@ export function ConsultationForm({
                         ? "confirm-field confirmed"
                         : "confirm-field"
                     }
-                    onClick={() =>
-                      onChange({
-                        ...draft,
-                        fields: {
-                          ...draft.fields,
-                          [key]: { ...f, review: "confirmed", flags: [] },
-                        },
-                      })
-                    }
+                    onClick={() => confirmField(key)}
                   >
                     <Check size={14} />
                     <span>
@@ -397,15 +423,15 @@ export function ConsultationForm({
           <button
             type="button"
             className="text-button"
-            onClick={() =>
-              focusFirst(
-                [...blockers.evidence, ...blockers.fields],
-                blockers.medications,
-              )
-            }
+            onClick={() => focusNext()}
           >
             Go to the next item
           </button>
+          <p className="keyboard-hint">
+            Keyboard: <kbd>Ctrl</kbd>+<kbd>Enter</kbd> confirms the field you
+            are in and moves on. <kbd>Alt</kbd>+<kbd>N</kbd> jumps to the next
+            item.
+          </p>
         </div>
       ) : null}
       <footer className="approval-footer">
