@@ -11,3 +11,4 @@ playwright-report/
 coverage/
 *.log
 apps/web/next-env.d.ts
+eval/results/

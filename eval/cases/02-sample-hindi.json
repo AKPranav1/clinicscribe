@@ -1,0 +1,23 @@
+{
+  "id": "02-sample-hindi",
+  "description": "Prepared Hindi-English sample, English note.",
+  "language": "hi-IN",
+  "noteLanguage": "en-IN",
+  "fixture": "hi-IN",
+  "expected": {
+    "fields": {
+      "complaint": [
+        "headache"
+      ],
+      "allergies": null,
+      "assessment": null
+    },
+    "medications": [
+      {
+        "name": "paracetamol",
+        "category": "historical",
+        "dose": null
+      }
+    ]
+  }
+}

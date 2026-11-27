@@ -1,0 +1,41 @@
+{
+  "id": "05-tamil-english-tests",
+  "description": "Tamil-English: diabetes history, doctor orders HbA1c and fasting sugar.",
+  "language": "ta-IN",
+  "noteLanguage": "en-IN",
+  "segments": [
+    {
+      "speakerRole": "patient",
+      "text": "ரொம்ப நாளா tired-ஆ இருக்கு, அடிக்கடி தாகமா இருக்கு."
+    },
+    {
+      "speakerRole": "patient",
+      "text": "எனக்கு அஞ்சு வருஷமா diabetes இருக்கு, metformin 500 mg காலையில எடுக்கிறேன்."
+    },
+    {
+      "speakerRole": "doctor",
+      "text": "HbA1c and fasting sugar test எடுங்க. Report வந்ததும் வாங்க."
+    }
+  ],
+  "expected": {
+    "fields": {
+      "pastHistory": [
+        "diabetes"
+      ],
+      "tests": [
+        "HbA1c"
+      ],
+      "allergies": null,
+      "assessment": null
+    },
+    "medications": [
+      {
+        "name": "metformin",
+        "category": "historical",
+        "dose": [
+          "500"
+        ]
+      }
+    ]
+  }
+}

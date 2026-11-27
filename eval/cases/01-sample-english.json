@@ -1,0 +1,26 @@
+{
+  "id": "01-sample-english",
+  "description": "Prepared English sample: complaint, historical paracetamol without dose, follow-up.",
+  "language": "en-IN",
+  "noteLanguage": "en-IN",
+  "fixture": "en-IN",
+  "expected": {
+    "fields": {
+      "complaint": [
+        "headache"
+      ],
+      "allergies": null,
+      "assessment": null,
+      "followUp": [
+        "seven days"
+      ]
+    },
+    "medications": [
+      {
+        "name": "paracetamol",
+        "category": "historical",
+        "dose": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "id": "08-patient-reported-not-prescribed",
+  "description": "Patient mentions a medicine a friend suggested; the doctor does not prescribe it.",
+  "language": "en-IN",
+  "noteLanguage": "en-IN",
+  "segments": [
+    {
+      "speakerRole": "patient",
+      "text": "My back has hurt for a week. A friend told me to take diclofenac but I have not taken anything."
+    },
+    {
+      "speakerRole": "doctor",
+      "text": "Please do not start diclofenac yet. Try warm compresses and gentle stretching."
+    }
+  ],
+  "expected": {
+    "fields": {
+      "complaint": [
+        "back"
+      ],
+      "assessment": null,
+      "allergies": null
+    },
+    "medications": []
+  }
+}

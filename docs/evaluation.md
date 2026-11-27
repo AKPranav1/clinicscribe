@@ -15,3 +15,20 @@ The English, Hindi, Tamil, and Kannada sample transcripts are illustrative autho
 For synthetic consultation scripts, compare typing the record manually against using ClinicScribe. Include all review and correction time. Record language, script duration, transcription errors, missing information, unsupported additions, medication errors, required edits, save success, and final documentation time.
 
 The earlier 30–60 minutes saved per doctor per day remains a hypothesis. Do not publish it as an observed result. A clinically meaningful pilot would require an appropriate operational and privacy review beyond this fictional-data hackathon prototype.
+
+## Automated extraction harness
+
+`npm run eval -- --provider fixture|gemini|ollama` runs the synthetic cases in
+`eval/cases/` through one extraction provider. It writes a Markdown and JSON
+report to `eval/results/`, which git ignores. Each case lists the facts a
+correct note must contain. A field expected as `null` must stay empty because
+nothing was said, and filling it counts as an invented value. Medications are
+scored on name, context (historical or prescribed) and dose.
+
+The cases cover an English and a Hindi sample, a Hindi-English allergy with a
+prescription, fields that were never discussed, Tamil-English history and tests,
+a Kannada-English doctor assessment, a prompt-injection attempt, and a
+medication the patient mentioned but the doctor did not prescribe. Add cases as
+fictional JSON files. Transcripts are sent to the provider you choose. The
+scores measure agreement with these cases only. They do not establish clinical
+accuracy.

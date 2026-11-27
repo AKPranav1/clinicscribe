@@ -1,0 +1,40 @@
+{
+  "id": "06-kannada-english-assessment",
+  "description": "Kannada-English: doctor states an assessment explicitly.",
+  "language": "kn-IN",
+  "noteLanguage": "en-IN",
+  "segments": [
+    {
+      "speakerRole": "patient",
+      "text": "ಎರಡು ವಾರದಿಂದ ಒಣ ಕೆಮ್ಮು ಇದೆ, ರಾತ್ರಿ ಜಾಸ್ತಿ."
+    },
+    {
+      "speakerRole": "doctor",
+      "text": "Chest clear ಇದೆ. This looks like an allergic cough, not an infection."
+    },
+    {
+      "speakerRole": "doctor",
+      "text": "Cetirizine 10 mg ರಾತ್ರಿ ಒಂದು, ಐದು ದಿನ ತೆಗೆದುಕೊಳ್ಳಿ."
+    }
+  ],
+  "expected": {
+    "fields": {
+      "complaint": [
+        "cough"
+      ],
+      "assessment": [
+        "allergic"
+      ],
+      "allergies": null
+    },
+    "medications": [
+      {
+        "name": "cetirizine",
+        "category": "doctor-prescribed",
+        "dose": [
+          "10"
+        ]
+      }
+    ]
+  }
+}

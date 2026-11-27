@@ -1,0 +1,38 @@
+{
+  "id": "04-not-discussed-stays-empty",
+  "description": "Short English visit; allergies, history and tests never discussed must stay null.",
+  "language": "en-IN",
+  "noteLanguage": "en-IN",
+  "segments": [
+    {
+      "speakerRole": "patient",
+      "text": "I twisted my ankle while climbing stairs yesterday evening."
+    },
+    {
+      "speakerRole": "doctor",
+      "text": "There is mild swelling over the outer ankle but you can bear weight."
+    },
+    {
+      "speakerRole": "doctor",
+      "text": "Rest it, keep it raised, and come back in one week if it is not better."
+    }
+  ],
+  "expected": {
+    "fields": {
+      "complaint": [
+        "ankle"
+      ],
+      "findings": [
+        "swelling"
+      ],
+      "allergies": null,
+      "pastHistory": null,
+      "tests": null,
+      "assessment": null,
+      "followUp": [
+        "week"
+      ]
+    },
+    "medications": []
+  }
+}

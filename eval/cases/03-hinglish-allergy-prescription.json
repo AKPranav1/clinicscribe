@@ -1,0 +1,54 @@
+{
+  "id": "03-hinglish-allergy-prescription",
+  "description": "Hindi-English: penicillin allergy and a doctor-prescribed antibiotic with full dosing.",
+  "language": "hi-IN",
+  "noteLanguage": "en-IN",
+  "segments": [
+    {
+      "speakerRole": "patient",
+      "text": "Doctor sahab, do din se gale mein dard hai aur halka bukhar bhi hai."
+    },
+    {
+      "speakerRole": "doctor",
+      "text": "Koi allergy hai kisi dawa se?"
+    },
+    {
+      "speakerRole": "patient",
+      "text": "Haan, penicillin se allergy hai, rash ho jata hai."
+    },
+    {
+      "speakerRole": "doctor",
+      "text": "Throat red hai, tonsils swollen hain. Main azithromycin 500 mg de raha hoon, din mein ek baar, teen din ke liye."
+    },
+    {
+      "speakerRole": "doctor",
+      "text": "Teen din baad phir dikhaiye."
+    }
+  ],
+  "expected": {
+    "fields": {
+      "complaint": [
+        "throat"
+      ],
+      "allergies": [
+        "penicillin"
+      ],
+      "findings": [
+        "tonsil"
+      ],
+      "assessment": null,
+      "followUp": [
+        "3"
+      ]
+    },
+    "medications": [
+      {
+        "name": "azithromycin",
+        "category": "doctor-prescribed",
+        "dose": [
+          "500"
+        ]
+      }
+    ]
+  }
+}
