@@ -18,6 +18,15 @@ import {
 import { FileRepository, SupabaseRepository } from "./repository";
 import { ClinicService } from "./services/clinic";
 import { DomainError, ProviderError } from "./errors";
+import {
+  ABSOLUTE_TIMEOUT_MS,
+  expired,
+  FileSessionStore,
+  MemorySessionStore,
+  needsTouch,
+  type SessionStore,
+  type StoredSession,
+} from "./sessions";
 import { extractFixture, extractWithGemini } from "./providers/extraction";
 import { connectSpeech } from "./providers/speech";
 import { extractWithOllama } from "./providers/ollama";
@@ -34,6 +43,8 @@ export type AppOptions = {
   extractionProvider?: "none" | "gemini" | "ollama";
   ollamaUrl?: string;
   ollamaModel?: string;
+  /** Keep sign-ins across restarts in this file (memory only if unset). */
+  sessionFile?: string;
 };
 export async function createApp(options: AppOptions) {
   if (
@@ -59,33 +70,92 @@ export async function createApp(options: AppOptions) {
       ? new SupabaseRepository(options.supabaseUrl!, options.supabaseAnonKey!)
       : new FileRepository(options.dataFile);
   const service = new ClinicService(repository);
-  const sessions = new Map<string, { ctx: DoctorContext; expires: number }>(),
+  const sessions: SessionStore = options.sessionFile
+      ? new FileSessionStore(options.sessionFile)
+      : new MemorySessionStore(),
     tickets = new Map<
       string,
       { draftId: string; ctx: DoctorContext; expires: number }
-    >();
+    >(),
+    refreshing = new Map<string, Promise<StoredSession>>();
   const cookieName = "clinicscribe_session";
-  const auth = (req: FastifyRequest): DoctorContext => {
-    const token = req.headers.cookie
+  const cookieOf = (req: FastifyRequest) =>
+    req.headers.cookie
       ?.split(";")
       .map((v) => v.trim())
       .find((v) => v.startsWith(`${cookieName}=`))
       ?.slice(cookieName.length + 1);
-    const session = token ? sessions.get(token) : undefined;
-    if (!session || session.expires < Date.now()) {
-      if (token) sessions.delete(token);
+  /** Exchanges the Supabase refresh token before the access token expires. */
+  const refreshToken = (id: string, session: StoredSession) => {
+    const inFlight = refreshing.get(id);
+    if (inFlight) return inFlight;
+    const work = (async () => {
+      const client = createClient(
+        options.supabaseUrl!,
+        options.supabaseAnonKey!,
+        { auth: { persistSession: false, autoRefreshToken: false } },
+      );
+      const { data, error } = await client.auth.refreshSession({
+        refresh_token: session.refreshToken!,
+      });
+      if (error || !data.session) {
+        await sessions.delete(id);
+        throw new DomainError(
+          "Your session expired. Please sign in again.",
+          401,
+        );
+      }
+      const next: StoredSession = {
+        ...session,
+        ctx: { ...session.ctx, token: data.session.access_token },
+        refreshToken: data.session.refresh_token,
+        tokenExpiresAt: (data.session.expires_at ?? 0) * 1000,
+      };
+      await sessions.set(id, next);
+      return next;
+    })().finally(() => refreshing.delete(id));
+    refreshing.set(id, work);
+    return work;
+  };
+  const auth = async (req: FastifyRequest): Promise<DoctorContext> => {
+    const id = cookieOf(req),
+      now = Date.now();
+    let session = id ? await sessions.get(id) : undefined;
+    if (!id || !session || expired(session, now)) {
+      if (id && session) await sessions.delete(id);
       throw new DomainError("Please sign in to continue", 401);
     }
+    if (
+      session.refreshToken &&
+      session.tokenExpiresAt !== undefined &&
+      session.tokenExpiresAt - now < 5 * 60 * 1000
+    )
+      session = await refreshToken(id, session);
+    // Sliding expiry: activity keeps the doctor signed in, up to the cap.
+    if (needsTouch(session, now))
+      await sessions.set(id, { ...session, lastSeen: now });
     return session.ctx;
   };
-  const issueSession = (ctx: DoctorContext) => {
-    const id = randomUUID();
-    sessions.set(id, { ctx, expires: Date.now() + 55 * 60 * 1000 });
-    return `${cookieName}=${id}; HttpOnly; Path=/; SameSite=Lax; Max-Age=3300${options.webOrigin.startsWith("https:") ? "; Secure" : ""}`;
+  const issueSession = async (
+    ctx: DoctorContext,
+    supabase?: { refreshToken: string; expiresAt?: number },
+  ) => {
+    const id = randomUUID(),
+      now = Date.now();
+    await sessions.set(id, {
+      ctx,
+      createdAt: now,
+      lastSeen: now,
+      refreshToken: supabase?.refreshToken,
+      tokenExpiresAt:
+        supabase?.expiresAt !== undefined
+          ? supabase.expiresAt * 1000
+          : undefined,
+    });
+    return `${cookieName}=${id}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${ABSOLUTE_TIMEOUT_MS / 1000}${options.webOrigin.startsWith("https:") ? "; Secure" : ""}`;
   };
   const sweep = setInterval(() => {
-    for (const [key, value] of sessions)
-      if (value.expires < Date.now()) sessions.delete(key);
+    void sessions.sweep(Date.now()).catch(() => {});
     for (const [key, value] of tickets)
       if (value.expires < Date.now()) tickets.delete(key);
   }, 60000);
@@ -137,7 +207,7 @@ export async function createApp(options: AppOptions) {
         : null,
   }));
   app.get("/auth/me", async (req) => {
-    const ctx = auth(req);
+    const ctx = await auth(req);
     return { doctorId: ctx.doctorId, clinicId: ctx.clinicId, mode: ctx.mode };
   });
   app.post(
@@ -151,7 +221,7 @@ export async function createApp(options: AppOptions) {
         clinicId: "clinic-demo",
         mode: "demo",
       };
-      reply.header("set-cookie", issueSession(ctx));
+      reply.header("set-cookie", await issueSession(ctx));
       return ctx;
     },
   );
@@ -185,15 +255,19 @@ export async function createApp(options: AppOptions) {
         mode: "clinic",
         token: data.session.access_token,
       };
-      reply.header("set-cookie", issueSession(ctx));
+      reply.header(
+        "set-cookie",
+        await issueSession(ctx, {
+          refreshToken: data.session.refresh_token,
+          expiresAt: data.session.expires_at,
+        }),
+      );
       return { doctorId: ctx.doctorId, clinicId: ctx.clinicId, mode: ctx.mode };
     },
   );
   app.post("/auth/logout", async (req, reply) => {
-    const token = req.headers.cookie?.match(
-      /clinicscribe_session=([^;]+)/,
-    )?.[1];
-    if (token) sessions.delete(token);
+    const token = cookieOf(req);
+    if (token) await sessions.delete(token);
     reply.header(
       "set-cookie",
       `${cookieName}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
@@ -202,13 +276,13 @@ export async function createApp(options: AppOptions) {
   });
   app.get("/patients", async (req) =>
     service.patients(
-      auth(req),
+      await auth(req),
       z.object({ q: z.string().max(100).optional() }).parse(req.query).q,
     ),
   );
   app.post("/patients", async (req) =>
     service.addPatient(
-      auth(req),
+      await auth(req),
       z
         .object({
           name: z.string().trim().min(2).max(100),
@@ -221,23 +295,23 @@ export async function createApp(options: AppOptions) {
     ),
   );
   app.get("/patients/:id", async (req) =>
-    service.patient(auth(req), (req.params as { id: string }).id),
+    service.patient(await auth(req), (req.params as { id: string }).id),
   );
   app.get("/patients/:id/visits", async (req) =>
-    service.visits(auth(req), (req.params as { id: string }).id),
+    service.visits(await auth(req), (req.params as { id: string }).id),
   );
   app.get("/patients/:id/drafts", async (req) =>
-    service.drafts(auth(req), (req.params as { id: string }).id),
+    service.drafts(await auth(req), (req.params as { id: string }).id),
   );
   app.get("/drafts/:id", async (req) =>
-    service.draft(auth(req), (req.params as { id: string }).id),
+    service.draft(await auth(req), (req.params as { id: string }).id),
   );
   app.get("/visits/:id", async (req) =>
-    service.visit(auth(req), (req.params as { id: string }).id),
+    service.visit(await auth(req), (req.params as { id: string }).id),
   );
   app.post("/visits/:id/amend", async (req) =>
     service.amend(
-      auth(req),
+      await auth(req),
       (req.params as { id: string }).id,
       z
         .object({ reason: z.string().trim().min(5).max(1000) })
@@ -247,7 +321,7 @@ export async function createApp(options: AppOptions) {
   );
   app.post("/consultations", async (req) =>
     service.start(
-      auth(req),
+      await auth(req),
       z
         .object({
           patientId: z.string(),
@@ -269,14 +343,14 @@ export async function createApp(options: AppOptions) {
       .strict()
       .parse(req.body);
     return service.save(
-      auth(req),
+      await auth(req),
       (req.params as { id: string }).id,
       input.revision,
       input.patch,
     );
   });
   app.post("/consultations/:id/sample", async (req) => {
-    const ctx = auth(req),
+    const ctx = await auth(req),
       id = (req.params as { id: string }).id,
       input = z
         .object({
@@ -301,7 +375,7 @@ export async function createApp(options: AppOptions) {
     "/consultations/:id/extract",
     { config: { rateLimit: { max: 12, timeWindow: "1 minute" } } },
     async (req) => {
-      const ctx = auth(req),
+      const ctx = await auth(req),
         id = (req.params as { id: string }).id,
         { revision } = z
           .object({ revision: z.number().int().positive() })
@@ -369,7 +443,7 @@ export async function createApp(options: AppOptions) {
     },
   );
   app.post("/drafts/:id/corrections", async (req) => {
-    const ctx = auth(req),
+    const ctx = await auth(req),
       id = (req.params as { id: string }).id,
       input = z
         .object({
@@ -401,14 +475,14 @@ export async function createApp(options: AppOptions) {
       })
       .parse(req.body);
     return service.approve(
-      auth(req),
+      await auth(req),
       (req.params as { id: string }).id,
       input.revision,
       input.idempotencyKey,
     );
   });
   app.post("/consultations/:id/ticket", async (req) => {
-    const ctx = auth(req),
+    const ctx = await auth(req),
       id = (req.params as { id: string }).id,
       draft = await service.draft(ctx, id);
     const { purpose } = z

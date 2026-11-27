@@ -1,3 +1,4 @@
+import { dirname, join } from "node:path";
 import { createApp } from "./app";
 const mode = process.env.APP_MODE ?? "demo";
 const extractionProvider = process.env.EXTRACTION_PROVIDER ?? "none";
@@ -8,9 +9,15 @@ if (!["none", "sarvam"].includes(speechProvider))
   throw new Error("SPEECH_PROVIDER must be none or sarvam");
 if (mode !== "demo" && mode !== "clinic")
   throw new Error("APP_MODE must be demo or clinic");
+const dataFile = process.env.DATA_FILE ?? "data/clinicscribe.json";
 const app = await createApp({
   mode,
-  dataFile: process.env.DATA_FILE ?? "data/clinicscribe.json",
+  dataFile,
+  // Demo sign-ins survive restarts by default. Clinic sessions hold Supabase
+  // refresh tokens, so they persist only when SESSION_FILE is set explicitly.
+  sessionFile:
+    process.env.SESSION_FILE ||
+    (mode === "demo" ? join(dirname(dataFile), "sessions.json") : undefined),
   webOrigin: process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000",
   sarvamKey:
     speechProvider === "sarvam" ? process.env.SARVAM_API_KEY : undefined,
