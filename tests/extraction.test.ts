@@ -43,7 +43,10 @@ describe("evidence-grounded autofill", () => {
       value: "Migraine",
       evidence: [{ segmentId: segments[0].id, quote: "Invented" }],
     };
-    expect(() => validateExtractedNote(note, segments)).toThrow("evidence");
+    const partial = validateExtractedNote(structuredClone(note), segments);
+    expect(partial.fields.assessment.value).toBe(null);
+    expect(partial.fields.assessment.flags[0]).toContain("Migraine");
+    expect(partial.fields.complaint.value).toBe("Headache for three days");
     note.fields.assessment.evidence = [
       { segmentId: segments[0].id, quote: segments[0].text },
     ];
@@ -54,5 +57,26 @@ describe("evidence-grounded autofill", () => {
     expect(result.fields.assessment.flags).toContain(
       "Verify doctor attribution",
     );
+  });
+  it("rejects a note in which no suggested value has a real source", () => {
+    const segments = sampleSegments("en-IN");
+    const note = extractFixture(segments);
+    for (const f of Object.values(note.fields))
+      f.evidence = f.evidence.map((e) => ({ ...e, quote: "Invented quote" }));
+    note.medications[0].name.evidence = [
+      { segmentId: segments[2].id, quote: "Invented quote" },
+    ];
+    expect(() => validateExtractedNote(note, segments)).toThrow("evidence");
+  });
+  it("keeps verified quotes and flags the unverifiable ones", () => {
+    const segments = sampleSegments("en-IN");
+    const note = extractFixture(segments);
+    note.fields.complaint.evidence.push({
+      segmentId: segments[1].id,
+      quote: "Invented quote",
+    });
+    const result = validateExtractedNote(note, segments);
+    expect(result.fields.complaint.evidence).toHaveLength(1);
+    expect(result.fields.complaint.flags[0]).toContain("could not be verified");
   });
 });

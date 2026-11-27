@@ -63,20 +63,45 @@ export function validateExtractedNote(
       "The AI returned an invalid consultation note (unexpected format). Your draft is unchanged; try again or fill the form manually.",
     );
   const note = parsed.data;
+  let proposed = 0,
+    kept = 0;
   for (const f of [
     ...Object.values(note.fields),
     ...note.medications.flatMap((m) => medicationKeys.map((k) => m[k])),
   ]) {
-    if (
-      !validateEvidence(f.evidence, segments) ||
-      (f.value !== null && f.evidence.length === 0)
-    )
-      throw new ProviderError(
-        "Generated evidence did not match the transcript. Your draft is unchanged.",
-      );
     f.review = "pending";
     f.origin = "ai";
+    const verified = f.evidence.filter((ref) =>
+      validateEvidence([ref], segments),
+    );
+    if (f.value === null) {
+      f.evidence = verified;
+      continue;
+    }
+    proposed++;
+    if (!verified.length) {
+      // Keep the suggestion visible, but only as a flag. It cannot fill the
+      // field without a source the doctor can check.
+      const suggestion =
+        f.value.length > 150 ? `${f.value.slice(0, 147)}…` : f.value;
+      f.flags.push(
+        `Suggestion removed: its source quote was not found in the transcript. Suggested value: "${suggestion}"`,
+      );
+      f.value = null;
+      f.evidence = [];
+      continue;
+    }
+    if (verified.length < f.evidence.length)
+      f.flags.push(
+        "Some source quotes could not be verified. Check this value against the transcript.",
+      );
+    f.evidence = verified;
+    kept++;
   }
+  if (proposed > 0 && kept === 0)
+    throw new ProviderError(
+      "Generated evidence did not match the transcript. Your draft is unchanged.",
+    );
   const assessment = note.fields.assessment;
   if (
     assessment.value &&
