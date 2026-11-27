@@ -4,6 +4,7 @@ import {
   validateEvidence,
   emptyNote,
   mergeTranscript,
+  assignSpeakers,
 } from "../packages/contracts/src/index";
 
 describe("clinical data boundaries", () => {
@@ -67,5 +68,26 @@ describe("clinical data boundaries", () => {
     expect(result).toHaveLength(1);
     expect(result[0].text).toBe("headache for three days");
     expect(mergeTranscript(result, partial)[0].final).toBe(true);
+  });
+  it("labels speakers in bulk, skipping partial segments", () => {
+    const seg = (id: string, final = true) => ({
+      id,
+      sequence: 0,
+      text: id,
+      final,
+      startMs: 0,
+      endMs: 0,
+      languageCode: "en-IN",
+      speakerId: null,
+      speakerRole: "unknown" as const,
+    });
+    const t = [seg("a"), seg("b"), seg("c", false), seg("d")];
+    expect(
+      assignSpeakers(t, "alternate-patient-first").map((s) => s.speakerRole),
+    ).toEqual(["patient", "doctor", "unknown", "patient"]);
+    const mixed = [{ ...seg("a"), speakerRole: "doctor" as const }, seg("b")];
+    expect(
+      assignSpeakers(mixed, "unknown-to-patient").map((s) => s.speakerRole),
+    ).toEqual(["doctor", "patient"]);
   });
 });

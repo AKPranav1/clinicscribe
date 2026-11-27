@@ -256,6 +256,40 @@ export function mergeTranscript(
     (a, b) => a.sequence - b.sequence,
   );
 }
+export type SpeakerBulkAction =
+  | "alternate-doctor-first"
+  | "alternate-patient-first"
+  | "unknown-to-patient"
+  | "unknown-to-doctor";
+/**
+ * Labels many final segments at once. Alternation suits a typical two-person
+ * consultation; the doctor can still correct individual lines afterwards.
+ */
+export function assignSpeakers(
+  transcript: TranscriptSegment[],
+  action: SpeakerBulkAction,
+): TranscriptSegment[] {
+  let turn = 0;
+  return transcript.map((s) => {
+    if (!s.final) return s;
+    switch (action) {
+      case "alternate-doctor-first":
+      case "alternate-patient-first": {
+        const doctorFirst = action === "alternate-doctor-first";
+        const role = (turn++ % 2 === 0) === doctorFirst ? "doctor" : "patient";
+        return { ...s, speakerRole: role };
+      }
+      case "unknown-to-patient":
+        return s.speakerRole === "unknown"
+          ? { ...s, speakerRole: "patient" }
+          : s;
+      case "unknown-to-doctor":
+        return s.speakerRole === "unknown"
+          ? { ...s, speakerRole: "doctor" }
+          : s;
+    }
+  });
+}
 export function resamplePcm(
   input: Float32Array,
   sampleRate: number,

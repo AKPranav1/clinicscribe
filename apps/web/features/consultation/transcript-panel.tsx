@@ -10,7 +10,9 @@ import {
   FilePenLine,
 } from "lucide-react";
 import {
+  assignSpeakers,
   invalidateForTranscriptChange,
+  type SpeakerBulkAction,
   type Draft,
   type TranscriptSegment,
 } from "@clinicscribe/contracts";
@@ -176,6 +178,42 @@ export function TranscriptPanel({
         </div>
       ) : (
         <div className="transcript-lines">
+          {!sample && draft.transcript.some((s) => s.final) ? (
+            <label className="speaker-bulk">
+              <span>Label speakers</span>
+              <select
+                value=""
+                aria-label="Label speakers in bulk"
+                disabled={recording || connecting || busy}
+                onChange={(e) => {
+                  if (!e.target.value) return;
+                  onChange(
+                    invalidateForTranscriptChange({
+                      ...draft,
+                      transcript: assignSpeakers(
+                        draft.transcript,
+                        e.target.value as SpeakerBulkAction,
+                      ),
+                    }),
+                  );
+                }}
+              >
+                <option value="">Choose…</option>
+                <option value="alternate-doctor-first">
+                  Alternate, doctor speaks first
+                </option>
+                <option value="alternate-patient-first">
+                  Alternate, patient speaks first
+                </option>
+                <option value="unknown-to-patient">
+                  Mark unlabelled lines as patient
+                </option>
+                <option value="unknown-to-doctor">
+                  Mark unlabelled lines as doctor
+                </option>
+              </select>
+            </label>
+          ) : null}
           {draft.transcript.length ? (
             draft.transcript.map((s, i) => (
               <article

@@ -1341,6 +1341,18 @@ fieldset {
   outline-offset: 3px;
   border-radius: var(--radius);
 }
+.speaker-bulk {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.speaker-bulk select {
+  max-width: 260px;
+}
 .approval-remaining {
   margin: 0 22px 12px;
   padding: 12px 14px;
