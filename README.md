@@ -19,7 +19,7 @@ No account, API key, subscription, or Docker is required for the sample workflow
 
 ## Working demonstration
 
-Open a fictional patient, capture a multilingual consultation, generate suggested form entries, edit by keyboard or voice, approve, and reopen the saved visit.
+Open a fictional patient, capture a multilingual consultation, generate suggested form entries, edit by keyboard or voice, approve, and reopen the saved visit. Approved visits can be printed or saved as PDF, and corrected through linked amendments that leave the original unchanged.
 
 The stack is Next.js/TypeScript, a persistent Fastify API, and shared validated clinical-data contracts. Records use an atomic local demo file by default. Optional adapters support Supabase, Sarvam, Gemini, and local Ollama.
 
@@ -35,8 +35,13 @@ The complete [implementation plan](docs/superpowers/plans/2026-11-27-clinicscrib
 - [x] Draft saving, stale-edit protection, medication review, idempotent approval, and immutable saved visits.
 - [x] Sarvam/Gemini provider adapters, optional local Ollama extraction, and explicit provider selection.
 - [x] Unit/API tests and browser coverage for the sample workflow, reload, and unsaved edits.
+- [x] Review flow: confirmations survive saving, approval errors name each blocking field, keyboard review (Ctrl+Enter, Alt+N), autosave, and a previous-visits panel with recorded allergies.
+- [x] Capture: real pause/resume on one speech session, bulk speaker labels, and doctor corrections to recognised text with an audit trail.
+- [x] Extraction: provider errors shown to the doctor, a minimum length for evidence quotes, and partial acceptance that flags unverifiable values instead of discarding the note.
+- [x] Records: linked amendments, print/PDF, normalised Supabase tables (migration 002), and persistent sliding sessions with Supabase token refresh.
+- [x] Evaluation harness (`npm run eval`) with synthetic multilingual cases.
 - [ ] Credentialed testing of microphone transcription, correction dictation, and live model output. Keys deferred at the user's request.
-- [ ] Execute Supabase migration/RLS tests and the Docker image in a configured environment. Files and setup instructions are supplied.
+- [ ] Execute the Supabase migrations (001 and 002) with RLS tests, and the Docker image, in a configured environment. Files and setup instructions are supplied.
 
 ## Free-first, with hosted options
 
@@ -52,7 +57,9 @@ See [setup and provider instructions](docs/setup.md), [demo walkthrough](docs/de
 
 ## Verification
 
-Latest local checks: **37 unit/API tests and 6 browser tests passed**, alongside lint, TypeScript, and the production build. Browser coverage includes save/reload, review gates, failed saves, draft reopening, unsaved-change protection, and 390/768/1440-pixel layouts.
+Latest local checks: **56 unit/API tests and 8 browser tests passed**, alongside lint, TypeScript, and the production build. Browser coverage includes save/reload, review gates, failed saves, draft reopening, unsaved-change protection, keyboard review, amendments, autosave, and 390/768/1440-pixel layouts.
+
+Run `npm run eval -- --provider fixture|gemini|ollama` to score extraction on the synthetic cases in `eval/cases/` (see [evaluation limits](docs/evaluation.md)).
 
 Run `npm test`, `npm run lint`, `npm run typecheck`, `npm run test:e2e`, and `npm run build`. Browser tests use fictional records. Continuous integration runs these checks on pushes.
 
