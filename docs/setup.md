@@ -63,7 +63,7 @@ SUPABASE_ANON_KEY=your_publishable_anon_key
 
 The anon/publishable key is intentionally public; do not use a service-role key. The server authenticates the doctor and accesses records using their user token and database RLS.
 
-1. Apply `supabase/migrations/001_clinic_records.sql` in your project's SQL editor.
+1. Apply `supabase/migrations/001_clinic_records.sql`, then `002_normalised_records.sql`, in your project's SQL editor (in that order).
 2. Create a test doctor through Supabase Auth. Do not use real patient data.
 3. As the project administrator, create a clinic and assign the test user's Auth UUID:
 
@@ -72,12 +72,11 @@ insert into public.clinics(name) values ('Fictional Clinic') returning id;
 -- Replace both UUID placeholders with the IDs from your project.
 insert into public.clinic_members(user_id,clinic_id)
 values ('TEST_AUTH_USER_UUID','CLINIC_UUID');
-insert into public.clinic_records(clinic_id) values ('CLINIC_UUID');
 ```
 
 4. Restart the app and sign in with the test doctor's email and password. Demo session creation is disabled in clinic mode.
 
-The migration uses a single clinic aggregate with compare-and-swap writes, membership-scoped reads, and immutable approved visits. This deliberately simple prototype storage is not a production hospital schema. Supabase setup and RLS must be verified with two independent test accounts before using that mode. The migration has not been executed in this workspace because no project or local Docker runtime was configured.
+Migration 002 stores one row per patient, draft and visit (`clinic_patients`, `clinic_drafts`, `clinic_visits`). Each row has its own RLS policy, and drafts are visible only to their author. Writes go through `save_clinic_changes`, which sends only changed rows and checks a clinic-level version (compare-and-swap). Approved visits are insert-only, and each can be amended once. Existing `clinic_records` data is copied across, and the old aggregate is made read-only. Reads still load the whole clinic each request, so the next step is per-query reads. This is still a prototype schema, not a production hospital schema. Supabase setup and RLS must be verified with two independent test accounts before using that mode. The migration has not been executed in this workspace because no project or local Docker runtime was configured.
 
 ## Build, tests, and packaging
 
