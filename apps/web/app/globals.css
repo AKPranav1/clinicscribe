@@ -1341,6 +1341,27 @@ fieldset {
   outline-offset: 3px;
   border-radius: var(--radius);
 }
+.segment-edit textarea {
+  width: 100%;
+  margin: 6px 0;
+}
+.segment-edit > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.segment-original {
+  margin-top: 4px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.segment-original p {
+  margin: 4px 0 0;
+  text-decoration: line-through;
+}
+.segment-edit-button {
+  font-size: 0.82rem;
+}
 .speaker-bulk {
   display: flex;
   align-items: center;

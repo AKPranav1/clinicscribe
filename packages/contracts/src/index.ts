@@ -67,6 +67,9 @@ export const segmentSchema = z
     speakerId: z.string().nullable(),
     speakerRole: z.enum(["doctor", "patient", "other", "unknown"]),
     final: z.boolean(),
+    /** Recognised text before the doctor's first edit (audit trail). */
+    originalText: z.string().max(15000).optional(),
+    editedAt: z.string().max(40).optional(),
   })
   .strict();
 export type TranscriptSegment = z.infer<typeof segmentSchema>;
@@ -255,6 +258,50 @@ export function mergeTranscript(
   return [...current.filter((s) => s.id !== event.id), event].sort(
     (a, b) => a.sequence - b.sequence,
   );
+}
+export const SOURCE_EDITED_FLAG =
+  "The source transcript was edited. Re-check this value against it.";
+/**
+ * Applies a doctor's correction to a recognised segment. Keeps the first
+ * recognised text for the audit trail, clears generated confirmations, and
+ * flags generated values whose quotes no longer match.
+ */
+export function editSegmentText<
+  T extends {
+    fields: Note["fields"];
+    medications: Medication[];
+    reviewComplete: boolean;
+    transcript: TranscriptSegment[];
+  },
+>(d: T, segmentId: string, text: string, now = new Date().toISOString()): T {
+  const transcript = d.transcript.map((s) =>
+    s.id === segmentId && s.text !== text
+      ? {
+          ...s,
+          text,
+          originalText: s.originalText ?? s.text,
+          editedAt: now,
+        }
+      : s,
+  );
+  const next = invalidateForTranscriptChange({ ...d, transcript });
+  const recheck = (f: SuggestedField): SuggestedField =>
+    f.origin !== "doctor" &&
+    f.evidence.some((e) => e.segmentId === segmentId) &&
+    !validateEvidence(f.evidence, transcript) &&
+    !f.flags.includes(SOURCE_EDITED_FLAG)
+      ? { ...f, flags: [...f.flags, SOURCE_EDITED_FLAG] }
+      : f;
+  return {
+    ...next,
+    fields: Object.fromEntries(
+      fieldKeys.map((k) => [k, recheck(next.fields[k])]),
+    ) as Note["fields"],
+    medications: next.medications.map((m) => ({
+      ...m,
+      ...Object.fromEntries(medicationKeys.map((k) => [k, recheck(m[k])])),
+    })),
+  };
 }
 export type SpeakerBulkAction =
   | "alternate-doctor-first"

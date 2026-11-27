@@ -5,6 +5,9 @@ import {
   emptyNote,
   mergeTranscript,
   assignSpeakers,
+  editSegmentText,
+  SOURCE_EDITED_FLAG,
+  type TranscriptSegment,
 } from "../packages/contracts/src/index";
 
 describe("clinical data boundaries", () => {
@@ -89,5 +92,48 @@ describe("clinical data boundaries", () => {
     expect(
       assignSpeakers(mixed, "unknown-to-patient").map((s) => s.speakerRole),
     ).toEqual(["doctor", "patient"]);
+  });
+  it("keeps the recognised text and flags values whose quote was edited away", () => {
+    const note = emptyNote();
+    note.fields.complaint = {
+      ...note.fields.complaint,
+      value: "Headache",
+      origin: "ai",
+      review: "confirmed",
+      evidence: [{ segmentId: "s1", quote: "headache for days" }],
+    };
+    const draft = {
+      ...note,
+      reviewComplete: true,
+      transcript: <TranscriptSegment[]>[
+        {
+          id: "s1",
+          sequence: 0,
+          startMs: 0,
+          endMs: 0,
+          text: "I have had a headache for days",
+          languageCode: "en-IN",
+          speakerId: null,
+          speakerRole: "patient" as const,
+          final: true,
+        },
+      ],
+    };
+    const once = editSegmentText(
+      draft,
+      "s1",
+      "I have had a toothache for days",
+    );
+    const twice = editSegmentText(
+      once,
+      "s1",
+      "I have had a toothache for a week",
+    );
+    expect(twice.transcript[0].originalText).toBe(
+      "I have had a headache for days",
+    );
+    expect(once.fields.complaint.flags).toContain(SOURCE_EDITED_FLAG);
+    expect(once.fields.complaint.review).toBe("pending");
+    expect(once.reviewComplete).toBe(false);
   });
 });

@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import {
   Mic,
   Pause,
@@ -8,9 +9,11 @@ import {
   MessageSquare,
   AlertCircle,
   FilePenLine,
+  Pencil,
 } from "lucide-react";
 import {
   assignSpeakers,
+  editSegmentText,
   invalidateForTranscriptChange,
   type SpeakerBulkAction,
   type Draft,
@@ -51,6 +54,9 @@ export function TranscriptPanel({
   replays: string[];
 }) {
   const sample = draft.sourceMode === "sample";
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(
+    null,
+  );
   const status = connecting
     ? "Connecting microphone"
     : recording && paused
@@ -240,7 +246,59 @@ export function TranscriptPanel({
                     {String(Math.floor(s.startMs / 1000) % 60).padStart(2, "0")}
                   </time>
                 </div>
-                <p dir="auto">{s.text}</p>
+                {editing?.id === s.id ? (
+                  <div className="segment-edit">
+                    <textarea
+                      dir="auto"
+                      rows={3}
+                      aria-label={`Edit text of segment ${i + 1}`}
+                      value={editing.text}
+                      onChange={(e) =>
+                        setEditing({ id: s.id, text: e.target.value })
+                      }
+                    />
+                    <div>
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() => setEditing(null)}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        className="primary"
+                        disabled={!editing.text.trim()}
+                        onClick={() => {
+                          onChange(editSegmentText(draft, s.id, editing.text));
+                          setEditing(null);
+                        }}
+                      >
+                        Save correction
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <p dir="auto">{s.text}</p>
+                )}
+                {s.originalText !== undefined && editing?.id !== s.id ? (
+                  <details className="segment-original">
+                    <summary>Edited by doctor · show recognised text</summary>
+                    <p dir="auto">{s.originalText}</p>
+                  </details>
+                ) : null}
+                {!sample && s.final && editing?.id !== s.id ? (
+                  <button
+                    type="button"
+                    className="text-button segment-edit-button"
+                    aria-label={`Correct text of segment ${i + 1}`}
+                    disabled={recording || connecting || busy}
+                    onClick={() => setEditing({ id: s.id, text: s.text })}
+                  >
+                    <Pencil size={13} />
+                    Correct text
+                  </button>
+                ) : null}
                 {!sample && s.final ? (
                   <select
                     aria-label={`Speaker for segment ${i + 1}`}
