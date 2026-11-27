@@ -348,3 +348,86 @@ export function canApprove(d: ApprovalInput): boolean {
       (d.gapsAcknowledged && Boolean(d.gapResolution?.trim())))
   );
 }
+export type ApprovalBlockers = {
+  /** Fields not yet confirmed, or still carrying flags. */
+  fields: FieldKey[];
+  /** Generated fields whose source quote no longer matches the transcript. */
+  evidence: FieldKey[];
+  /** Medication ids that are unconfirmed or have unverifiable sources. */
+  medications: string[];
+  reviewComplete: boolean;
+  unknownsAcknowledged: boolean;
+  gaps: boolean;
+};
+/** Everything standing between a draft and approval, item by item. */
+export function approvalBlockers(d: {
+  fields: Note["fields"];
+  medications: Medication[];
+  transcript?: { id: string; text: string }[];
+  reviewComplete: boolean;
+  unknownsAcknowledged: boolean;
+  captureGaps: string[];
+  gapsAcknowledged: boolean;
+  gapResolution?: string;
+}): ApprovalBlockers {
+  const sourceOk = (f: SuggestedField) =>
+    !d.transcript ||
+    f.origin === "doctor" ||
+    (validateEvidence(f.evidence, d.transcript) &&
+      (f.value === null || f.evidence.length > 0));
+  return {
+    fields: fieldKeys.filter(
+      (k) => d.fields[k].review !== "confirmed" || d.fields[k].flags.length,
+    ),
+    evidence: fieldKeys.filter((k) => !sourceOk(d.fields[k])),
+    medications: d.medications
+      .filter(
+        (m) =>
+          !m.confirmed ||
+          medicationKeys.some(
+            (k) =>
+              m[k].review !== "confirmed" ||
+              m[k].flags.length > 0 ||
+              !sourceOk(m[k]),
+          ),
+      )
+      .map((m) => m.id),
+    reviewComplete: !d.reviewComplete,
+    unknownsAcknowledged: !d.unknownsAcknowledged,
+    gaps:
+      d.captureGaps.length > 0 &&
+      (!d.gapsAcknowledged || !d.gapResolution?.trim()),
+  };
+}
+export function hasBlockers(b: ApprovalBlockers): boolean {
+  return (
+    b.fields.length > 0 ||
+    b.evidence.length > 0 ||
+    b.medications.length > 0 ||
+    b.reviewComplete ||
+    b.unknownsAcknowledged ||
+    b.gaps
+  );
+}
+/** A plain-language list of what remains, naming each field. */
+export function describeBlockers(
+  b: ApprovalBlockers,
+  medications: { id: string }[],
+): string[] {
+  const label = (keys: FieldKey[]) =>
+    keys.map((k) => fieldLabels[k]).join(", ");
+  const medNames = b.medications.map(
+    (id) => `Medication ${medications.findIndex((m) => m.id === id) + 1}`,
+  );
+  const out: string[] = [];
+  if (b.evidence.length)
+    out.push(`Source changed — correct or re-enter: ${label(b.evidence)}`);
+  const unconfirmed = b.fields.filter((k) => !b.evidence.includes(k));
+  if (unconfirmed.length) out.push(`Confirm: ${label(unconfirmed)}`);
+  if (medNames.length) out.push(`Check: ${medNames.join(", ")}`);
+  if (b.gaps) out.push("Document the missing audio and acknowledge it");
+  if (b.unknownsAcknowledged)
+    out.push("Acknowledge information marked as not mentioned");
+  if (b.reviewComplete) out.push("Tick the final review confirmation");
+  return out;
+}

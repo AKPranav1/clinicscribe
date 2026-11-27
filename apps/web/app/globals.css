@@ -1335,6 +1335,28 @@ fieldset {
   font-size: 10px;
   margin-bottom: 12px;
 }
+.clinical-field.needs-attention,
+.medication.needs-attention {
+  outline: 2px solid var(--amber);
+  outline-offset: 3px;
+  border-radius: var(--radius);
+}
+.approval-remaining {
+  margin: 0 22px 12px;
+  padding: 12px 14px;
+  border: 1px solid #f0d9a8;
+  border-radius: var(--radius);
+  background: var(--amber-bg);
+  color: var(--amber);
+  font-size: 0.9rem;
+}
+.approval-remaining ul {
+  margin: 6px 0 8px;
+  padding-left: 18px;
+}
+.approval-remaining li + li {
+  margin-top: 3px;
+}
 .approval-footer {
   padding: 15px;
   background: #f7faf7;

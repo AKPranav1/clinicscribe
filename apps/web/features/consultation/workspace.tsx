@@ -2,7 +2,9 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Mic, Save, Info } from "lucide-react";
 import {
+  approvalBlockers,
   canApprove,
+  describeBlockers,
   confirmationsOf,
   editField,
   invalidateForTranscriptChange,
@@ -13,7 +15,7 @@ import {
   type FieldKey,
   type Visit,
 } from "@clinicscribe/contracts";
-import { api, API_URL, post } from "../../lib/api";
+import { api, ApiError, API_URL, post } from "../../lib/api";
 import { captureAudio, type CaptureSession } from "../../lib/audio/capture";
 import { Modal } from "../../components/modal";
 import { ConsultationForm } from "./consultation-form";
@@ -47,7 +49,14 @@ export function ConsultationWorkspace({
     [correctField, setCorrectField] = useState<FieldKey>("followUp"),
     [replacement, setReplacement] = useState(""),
     [proposal, setProposal] = useState(false),
-    [correctionRecording, setCorrectionRecording] = useState(false);
+    [correctionRecording, setCorrectionRecording] = useState(false),
+    [attention, setAttention] = useState({
+      fields: [] as string[],
+      medications: [] as string[],
+      nonce: 0,
+    });
+  const raiseAttention = (fields: string[], medications: string[]) =>
+    setAttention((a) => ({ fields, medications, nonce: a.nonce + 1 }));
   const latest = useRef(initial),
     capture = useRef<CaptureSession | null>(null),
     abort = useRef<AbortController | null>(null),
@@ -152,16 +161,28 @@ export function ConsultationWorkspace({
     void perform(async () => {
       const saved = await persist();
       if (!canApprove(saved)) {
+        const b = approvalBlockers(saved);
+        raiseAttention([...b.evidence, ...b.fields], b.medications);
         onNotify(
-          "Draft saved. Changed fields need confirmation before approval.",
+          `Draft saved. Before approval: ${describeBlockers(b, saved.medications).join(". ")}.`,
           true,
         );
         return;
       }
-      const visit = await post<Visit>(`/drafts/${saved.id}/submit`, {
-        revision: saved.revision,
-        idempotencyKey: `approve-${saved.id}`,
-      });
+      let visit: Visit;
+      try {
+        visit = await post<Visit>(`/drafts/${saved.id}/submit`, {
+          revision: saved.revision,
+          idempotencyKey: `approve-${saved.id}`,
+        });
+      } catch (error) {
+        if (error instanceof ApiError)
+          raiseAttention(
+            error.details.fields ?? [],
+            error.details.medications ?? [],
+          );
+        throw error;
+      }
       urls.current.forEach((url) => URL.revokeObjectURL(url));
       urls.current = [];
       setReplays([]);
@@ -355,6 +376,7 @@ export function ConsultationWorkspace({
           }}
           busy={busy || connecting}
           recording={recording}
+          attention={attention}
         />
       </div>
       {evidence ? (

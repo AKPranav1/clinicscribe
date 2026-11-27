@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ClinicService } from "../apps/server/src/services/clinic";
+import {
+  ClinicService,
+  DomainError,
+} from "../apps/server/src/services/clinic";
 import { FileRepository } from "../apps/server/src/repository";
 
 const dirs: string[] = [];
@@ -297,5 +300,31 @@ describe("clinic records", () => {
     });
     expect(changed.fields.complaint.review).toBe("pending");
     expect(changed.reviewComplete).toBe(false);
+  });
+  it("names the fields that block approval", async () => {
+    const { service } = await setup();
+    const d = await service.start(doctor, {
+      patientId: "pt-meera",
+      consent: true,
+      language: "en-IN",
+      noteLanguage: "en-IN",
+      sourceMode: "manual",
+    });
+    const fields = Object.fromEntries(
+      Object.entries(d.fields).map(([k, f]) => [
+        k,
+        { ...f, review: k === "allergies" ? "pending" : "confirmed" },
+      ]),
+    );
+    const saved = await service.save(doctor, d.id, 1, {
+      fields,
+      reviewComplete: true,
+      unknownsAcknowledged: true,
+    });
+    const error = (await service
+      .approve(doctor, d.id, saved.revision, "k")
+      .catch((e: unknown) => e)) as DomainError;
+    expect(error.message).toContain("Allergies");
+    expect(error.details?.fields).toEqual(["allergies"]);
   });
 });

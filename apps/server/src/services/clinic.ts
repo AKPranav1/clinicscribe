@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import {
+  approvalBlockers,
   canApprove,
+  describeBlockers,
+  hasBlockers,
   emptyNote,
   medicationKeys,
-  validateEvidence,
   type ClinicState,
   type DoctorContext,
   type Draft,
@@ -241,29 +243,22 @@ export class ClinicService {
         throw new DomainError("Consultation already approved", 409);
       if (d.revision !== revision)
         throw new DomainError("Record changed. Reload before saving.", 409);
-      if (
-        d.captureGaps.length &&
-        (!d.gapsAcknowledged || !d.gapResolution?.trim())
-      )
+      const blockers = approvalBlockers(d);
+      if (hasBlockers(blockers) || !canApprove(d)) {
+        const steps = describeBlockers(blockers, d.medications);
         throw new DomainError(
-          "Resolve and acknowledge the audio gap with a written correction before submitting",
+          blockers.gaps
+            ? `Resolve and acknowledge the audio gap with a written correction before submitting. ${steps.join(". ")}.`
+            : blockers.evidence.length
+              ? `Source evidence is missing or changed. ${steps.join(". ")}.`
+              : `Review every field, confirm medications, and acknowledge missing information before submitting. ${steps.join(". ")}.`,
+          400,
+          {
+            fields: [...new Set([...blockers.evidence, ...blockers.fields])],
+            medications: blockers.medications,
+          },
         );
-      for (const f of [
-        ...Object.values(d.fields),
-        ...d.medications.flatMap((m) => medicationKeys.map((k) => m[k])),
-      ])
-        if (
-          f.origin !== "doctor" &&
-          (!validateEvidence(f.evidence, d.transcript) ||
-            (f.value !== null && !f.evidence.length))
-        )
-          throw new DomainError(
-            "Source evidence is missing or changed. Review and correct the affected field.",
-          );
-      if (!canApprove(d))
-        throw new DomainError(
-          "Review every field, confirm medications, and acknowledge missing information before submitting",
-        );
+      }
       const now = new Date().toISOString();
       const v: Visit = {
         ...structuredClone(d),

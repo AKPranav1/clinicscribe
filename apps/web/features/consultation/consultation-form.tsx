@@ -9,9 +9,12 @@ import {
   ArrowRight,
   ShieldCheck,
 } from "lucide-react";
+import { useEffect } from "react";
 import {
+  approvalBlockers,
   blankField,
   canApprove,
+  describeBlockers,
   editField,
   fieldKeys,
   fieldLabels,
@@ -30,6 +33,7 @@ export function ConsultationForm({
   onCorrection,
   busy,
   recording,
+  attention,
 }: {
   draft: Draft;
   onChange: (d: Draft) => void;
@@ -39,7 +43,37 @@ export function ConsultationForm({
   onCorrection: () => void;
   busy: boolean;
   recording: boolean;
+  attention: { fields: string[]; medications: string[]; nonce: number };
 }) {
+  const blockers = approvalBlockers(draft),
+    remaining = describeBlockers(blockers, draft.medications),
+    blockedFields = new Set([...blockers.evidence, ...blockers.fields]),
+    blockedMeds = new Set(blockers.medications),
+    flagged = (key: string) =>
+      attention.fields.includes(key) && blockedFields.has(key as FieldKey),
+    flaggedMed = (id: string) =>
+      attention.medications.includes(id) && blockedMeds.has(id);
+  const focusFirst = (fields: string[], meds: string[]) => {
+    const key = fieldKeys.find(
+      (k) => fields.includes(k) && blockedFields.has(k),
+    );
+    const target = key
+      ? document.getElementById(`field-${key}`)
+      : draft.medications.find(
+            (m) => meds.includes(m.id) && blockedMeds.has(m.id),
+          )
+        ? document.querySelector<HTMLElement>(
+            `[data-medication="${meds.find((id) => blockedMeds.has(id))}"] input`,
+          )
+        : null;
+    target?.scrollIntoView({ block: "center", behavior: "smooth" });
+    target?.focus({ preventScroll: true });
+  };
+  useEffect(() => {
+    if (attention.nonce) focusFirst(attention.fields, attention.medications);
+    // Focus only when the workspace raises a new attention request.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attention.nonce]);
   const change = (key: FieldKey, value: string) =>
     onChange({
       ...draft,
@@ -105,7 +139,7 @@ export function ConsultationForm({
           const f = draft.fields[key];
           return (
             <div
-              className={`clinical-field ${f.review === "confirmed" ? "reviewed" : ""}`}
+              className={`clinical-field ${f.review === "confirmed" ? "reviewed" : ""} ${flagged(key) ? "needs-attention" : ""}`}
               key={key}
             >
               <div className="field-heading">
@@ -158,6 +192,12 @@ export function ConsultationForm({
               {f.flags.length ? (
                 <span className="field-warning">{f.flags.join(" · ")}</span>
               ) : null}
+              {blockers.evidence.includes(key) ? (
+                <span className="field-warning">
+                  Its source quote is no longer in the transcript. Correct or
+                  re-enter this value.
+                </span>
+              ) : null}
               {f.origin === "doctor" && f.value ? (
                 <small className="field-origin">Edited by doctor</small>
               ) : null}
@@ -191,7 +231,11 @@ export function ConsultationForm({
         </div>
         {draft.medications.length ? (
           draft.medications.map((m, i) => (
-            <div className="medication" key={m.id}>
+            <div
+              className={`medication ${flaggedMed(m.id) ? "needs-attention" : ""}`}
+              key={m.id}
+              data-medication={m.id}
+            >
               <div className="medication-title">
                 <strong>Medication {i + 1}</strong>
                 <button
@@ -342,6 +386,28 @@ export function ConsultationForm({
           </label>
         </div>
       </fieldset>
+      {remaining.length ? (
+        <div className="approval-remaining" aria-live="polite">
+          <strong>Before approval</strong>
+          <ul>
+            {remaining.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() =>
+              focusFirst(
+                [...blockers.evidence, ...blockers.fields],
+                blockers.medications,
+              )
+            }
+          >
+            Go to the next item
+          </button>
+        </div>
+      ) : null}
       <footer className="approval-footer">
         <span>
           <ShieldCheck size={16} />
