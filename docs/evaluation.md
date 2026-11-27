@@ -1,5 +1,7 @@
 # Evaluation record
 
+Verified locally on 27 November 2026: 37 unit/API tests and six Chromium browser tests passed; ESLint, TypeScript (with route generation), and the optimized Next.js production build passed. The final browser suite ran against the production preview. These results cover the fictional-data workflow and adapter boundaries, not live provider accuracy.
+
 The working sample flow is covered by automated API and browser tests. Unit tests cover consent, language validation, transcript merging, source references, medication confirmation, stale revisions, clinic filtering, write serialization, and repeated approval. Browser tests exercise real HTTP requests, editable fields, approval, reload, and unsaved-change protection.
 
 ## What is not yet established

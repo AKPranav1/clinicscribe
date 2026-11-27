@@ -52,6 +52,8 @@ See [setup and provider instructions](docs/setup.md), [demo walkthrough](docs/de
 
 ## Verification
 
+Latest local checks: **37 unit/API tests and 6 browser tests passed**, alongside lint, TypeScript, and the production build. Browser coverage includes save/reload, review gates, failed saves, draft reopening, unsaved-change protection, and 390/768/1440-pixel layouts.
+
 Run `npm test`, `npm run lint`, `npm run typecheck`, `npm run test:e2e`, and `npm run build`. Browser tests use fictional records. Continuous integration runs these checks on pushes.
 
 The working sample flow is independently testable without live credentials. Provider adapter tests do not establish clinical accuracy or successful account integration.
