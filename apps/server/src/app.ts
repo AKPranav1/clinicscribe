@@ -39,6 +39,7 @@ import { extractWithOpenAI } from "./providers/openai";
 import { suggestSpeakers } from "./providers/speakers";
 import { interpretCorrection } from "./providers/corrections";
 import { writeHandout } from "./providers/handout";
+import { visitToFhir } from "./fhir";
 
 export type AppOptions = {
   mode: "demo" | "clinic";
@@ -385,6 +386,18 @@ export async function createApp(options: AppOptions) {
   app.get("/visits/:id", async (req) =>
     service.visit(await auth(req), (req.params as { id: string }).id),
   );
+  app.get("/visits/:id/fhir", async (req, reply) => {
+    const ctx = await auth(req),
+      visit = await service.visit(ctx, (req.params as { id: string }).id),
+      patient = await service.patient(ctx, visit.patientId);
+    reply
+      .header("Content-Type", "application/fhir+json; charset=utf-8")
+      .header(
+        "Content-Disposition",
+        `attachment; filename="visit-${visit.id.slice(0, 8)}.fhir.json"`,
+      );
+    return visitToFhir(visit, patient);
+  });
   app.post(
     "/visits/:id/handout",
     { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
