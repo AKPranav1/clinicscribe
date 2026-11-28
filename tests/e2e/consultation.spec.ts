@@ -401,3 +401,31 @@ test("writes and shows a patient handout for an approved visit", async ({
     page.getByRole("button", { name: "Print handout" }),
   ).toBeVisible();
 });
+
+test("warns when a prescribed medicine matches a recorded allergy", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Enter demo workspace" }).click();
+  await page.getByRole("button", { name: /Meera Krishnan/ }).click();
+  await page
+    .getByRole("button", { name: "New consultation", exact: true })
+    .click();
+  await page.getByRole("button", { name: /Sample consultation/ }).click();
+  await page
+    .getByLabel("The patient has agreed to recording and processing.")
+    .check();
+  await page.getByRole("button", { name: "Start sample consultation" }).click();
+  await page.getByRole("button", { name: "Prepare consultation form" }).click();
+  await page
+    .getByLabel("Allergies", { exact: true })
+    .fill("Paracetamol (Crocin) causes swelling");
+  // Patient-reported medicines are history, so no warning yet.
+  await expect(page.locator(".allergy-warning")).toHaveCount(0);
+  await page
+    .getByLabel("Medication 1 context")
+    .selectOption("doctor-prescribed");
+  await expect(page.locator(".allergy-warning")).toContainText(
+    "Allergy recorded",
+  );
+});

@@ -544,6 +544,10 @@ export function ConsultationWorkspace({
           busy={busy || connecting}
           recording={recording}
           attention={attention}
+          priorAllergies={visits
+            .filter((v) => !visits.some((x) => x.amendsVisitId === v.id))
+            .map((v) => v.fields.allergies.value ?? "")
+            .filter(Boolean)}
         />
       </div>
       {evidence ? (

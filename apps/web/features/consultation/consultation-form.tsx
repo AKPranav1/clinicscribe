@@ -8,11 +8,14 @@ import {
   Mic,
   ArrowRight,
   ShieldCheck,
+  AlertTriangle,
 } from "lucide-react";
 import { useEffect } from "react";
 import {
+  allergyWarnings,
   approvalBlockers,
   blankField,
+  describeAllergyWarning,
   canApprove,
   describeBlockers,
   editField,
@@ -34,6 +37,7 @@ export function ConsultationForm({
   busy,
   recording,
   attention,
+  priorAllergies = [],
 }: {
   draft: Draft;
   onChange: (d: Draft) => void;
@@ -44,7 +48,15 @@ export function ConsultationForm({
   busy: boolean;
   recording: boolean;
   attention: { fields: string[]; medications: string[]; nonce: number };
+  /** Allergies recorded at earlier approved visits. */
+  priorAllergies?: string[];
 }) {
+  const allergyChecks = new Map(
+    allergyWarnings(
+      [draft.fields.allergies.value ?? "", ...priorAllergies],
+      draft.medications,
+    ).map((w) => [w.medicationId, w]),
+  );
   const blockers = approvalBlockers(draft),
     remaining = describeBlockers(blockers, draft.medications),
     blockedFields = new Set([...blockers.evidence, ...blockers.fields]),
@@ -281,6 +293,14 @@ export function ConsultationForm({
                   <Trash2 size={16} />
                 </button>
               </div>
+              {allergyChecks.has(m.id) && m.category !== "historical" ? (
+                <p className="allergy-warning" role="alert">
+                  <AlertTriangle size={15} />
+                  <span>
+                    {describeAllergyWarning(allergyChecks.get(m.id)!)}
+                  </span>
+                </p>
+              ) : null}
               <label>
                 Medication context
                 <select
