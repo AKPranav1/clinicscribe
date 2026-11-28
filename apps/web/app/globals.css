@@ -2443,3 +2443,13 @@ kbd {
   border-radius: 999px;
   padding: 1px 7px;
 }
+
+.spoken-correction {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+}
+.spoken-correction .field-error {
+  color: #a33a2b;
+  font-size: 12px;
+}
