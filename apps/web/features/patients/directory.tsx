@@ -15,6 +15,7 @@ import {
   type VisitSearchHit,
 } from "@clinicscribe/contracts";
 import { api, formatDate } from "../../lib/api";
+import { Today } from "./today";
 
 export function Directory({
   patients,
@@ -22,10 +23,14 @@ export function Directory({
   onAdd,
   onTrySample,
   onOpenHit,
+  onOpenDraft,
+  onOpenVisit,
 }: {
   patients: Patient[];
   onOpen: (patient: Patient) => void;
   onOpenHit: (hit: VisitSearchHit) => void;
+  onOpenDraft: (patientId: string, draftId: string) => void;
+  onOpenVisit: (patientId: string, visitId: string) => void;
   onAdd: () => void;
   onTrySample: () => void;
 }) {
@@ -69,6 +74,7 @@ export function Directory({
           <Plus size={18} /> Add patient
         </button>
       </div>
+      <Today onOpenDraft={onOpenDraft} onOpenVisit={onOpenVisit} />
       <div className="overview-strip">
         <div>
           <span className="metric-icon">

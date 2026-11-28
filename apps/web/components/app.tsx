@@ -197,6 +197,22 @@ export default function ClinicApp() {
     setDraft(null);
     navigateQuery({ patient: v.patientId, visit: v.id });
   };
+  /** Opens a patient's draft or approved visit from the directory. */
+  const openRecord = (patientId: string, kind: "draft" | "visit", id: string) =>
+    void run(async () => {
+      const p = patients.find((x) => x.id === patientId);
+      if (!p) return;
+      await refreshPatient(p);
+      if (kind === "visit") {
+        openVisit(await api<Visit>(`/visits/${id}`), true);
+        return;
+      }
+      const current = await api<Draft>(`/drafts/${id}`);
+      setUnsaved(false);
+      setDraft(current);
+      setVisit(null);
+      navigateQuery({ patient: patientId, draft: id });
+    });
   const amendVisit = (v: Visit, reason: string) =>
     void run(async () => {
       const d = await post<Draft>(`/visits/${v.id}/amend`, { reason });
@@ -517,12 +533,13 @@ export default function ClinicApp() {
               patients={patients}
               onOpen={openPatient}
               onOpenHit={(hit) =>
-                void run(async () => {
-                  const p = patients.find((x) => x.id === hit.patientId);
-                  if (!p) return;
-                  await refreshPatient(p);
-                  openVisit(await api<Visit>(`/visits/${hit.visitId}`), true);
-                })
+                openRecord(hit.patientId, "visit", hit.visitId)
+              }
+              onOpenDraft={(patientId, id) =>
+                openRecord(patientId, "draft", id)
+              }
+              onOpenVisit={(patientId, id) =>
+                openRecord(patientId, "visit", id)
               }
               onAdd={() => setAdd(true)}
               onTrySample={() =>

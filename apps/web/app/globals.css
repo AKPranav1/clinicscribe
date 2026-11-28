@@ -2626,3 +2626,43 @@ kbd {
 .visit-hit span {
   font-size: 12px;
 }
+
+.today {
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.today h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.today-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+.today h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  margin: 0 0 6px;
+}
+.today-item {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  margin-bottom: 5px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fbfcfb;
+  color: var(--ink);
+}
+.today-item small {
+  color: var(--muted);
+  font-size: 11px;
+}
