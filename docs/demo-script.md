@@ -22,6 +22,8 @@
 7. Select **Correct a field by voice**, dictate "follow-up in ten days, not seven", select **Preview change**, then **Apply correction**.
 8. Review, confirm and approve as in the sample flow.
 
+9. On the approved visit, **Patient handout** defaults to the patient's language. Select **Write handout**, show the plain-language note with medicine names and doses copied exactly, then **Print handout**.
+
 **Dictate your note** is the alternative for doctors who summarise after the patient leaves: the text counts as the doctor's own words, so prescriptions are attributed without a speaker check.
 
 Additional demonstrations: create another fictional patient; save a draft and return to it; use the correction dialog to preview a replacement; demonstrate the unsaved-edits warning; open Service status to distinguish sample support from configured live services.

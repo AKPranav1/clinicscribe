@@ -26,6 +26,8 @@ Capture modes and speakers:
 
 Speakers are inferred from words alone. Sentences without punctuation that run two speakers together cannot be split, and short replies ("haan", "okay") are the least reliable.
 
+Patient handouts (`/visits/:id/handout`, OpenAI only) are written from approved visits only. The model writes the summary and how to take each prescribed medicine; names and doses are copied from the record, historical medicines are left out, and any section the record lacks (tests, follow-up, allergies) is dropped even if the model writes one. The doctor should read the handout before giving it out.
+
 Spoken corrections (`/drafts/:id/interpret-correction`, OpenAI only) turn an instruction into one proposed change to one field or medication attribute. Unclear or multi-part instructions are refused; nothing applies until the doctor previews and accepts it.
 
 The sample fixture path is separate and cannot process arbitrary transcripts. User-entered values and medication corrections are protected from regeneration.
