@@ -581,3 +581,4 @@ export function describeBlockers(
   if (b.reviewComplete) out.push("Tick the final review confirmation");
   return out;
 }
+export * from "./allergies";
