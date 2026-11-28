@@ -22,6 +22,12 @@ export default defineConfig({
     url: "http://127.0.0.1:3000",
     reuseExistingServer: !process.env.CI,
     timeout: 120000,
-    env: { APP_MODE: "demo", DATA_FILE: "test-results/e2e-records.json" },
+    // No AI calls from browser tests: deterministic and free.
+    env: {
+      APP_MODE: "demo",
+      DATA_FILE: "test-results/e2e-records.json",
+      EXTRACTION_PROVIDER: "none",
+      SPEECH_PROVIDER: "none",
+    },
   },
 });

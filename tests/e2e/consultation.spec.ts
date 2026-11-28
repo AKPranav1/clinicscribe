@@ -310,3 +310,48 @@ test("autosaves draft edits so they survive a reload", async ({ page }) => {
     "Complete blood count",
   );
 });
+
+test("hands-free and dictation modes give Wispr Flow one box to type into", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Enter demo workspace" }).click();
+  for (const [option, start, label, status] of [
+    [
+      /Hands-free conversation/,
+      "Start hands-free capture",
+      "Conversation (both voices)",
+      "Hands-free capture",
+    ],
+    [
+      /Dictate your note/,
+      "Start dictating",
+      "Your dictated note",
+      "Doctor dictation",
+    ],
+  ] as const) {
+    await page.getByRole("button", { name: /Arjun/ }).click();
+    await page
+      .getByRole("button", { name: "New consultation", exact: true })
+      .click();
+    await page.getByRole("button", { name: option }).click();
+    await page
+      .getByLabel("The patient has agreed to recording and processing.")
+      .check();
+    await expect(
+      page.getByText("ClinicScribe records no audio."),
+    ).toBeVisible();
+    await page.getByRole("button", { name: start }).click();
+    const box = page.getByLabel(label, { exact: true });
+    await expect(box).toBeFocused();
+    await box.fill("Since when do you have fever? Two days doctor.");
+    await expect(page.getByText(status, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Save draft", exact: true }).click();
+    await expect(page.getByRole("status")).toContainText("Draft saved");
+    await page.reload();
+    await expect(page.getByLabel(label, { exact: true })).toHaveValue(
+      "Since when do you have fever? Two days doctor.",
+    );
+    await page.goto("/");
+  }
+});
