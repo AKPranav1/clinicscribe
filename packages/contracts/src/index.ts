@@ -208,11 +208,30 @@ export type Capabilities = {
   mode: "demo" | "clinic";
   speech: boolean;
   extraction: boolean;
+  /** Spoken correction instructions can be interpreted. */
+  corrections?: boolean;
   languages: typeof languages;
   testedLanguages: string[];
   limits: { maxMinutes: number };
   auth: { url: string; anonKey: string } | null;
 };
+/** One change proposed from a spoken correction; applied only by the doctor. */
+export type CorrectionProposal =
+  | {
+      kind: "field";
+      field: FieldKey;
+      before: string | null;
+      after: string | null;
+      note: string;
+    }
+  | {
+      kind: "medication";
+      medicationId: string;
+      medicationField: (typeof medicationKeys)[number];
+      before: string | null;
+      after: string | null;
+      note: string;
+    };
 export type StartInput = {
   patientId: string;
   consent: boolean;

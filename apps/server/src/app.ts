@@ -33,6 +33,7 @@ import { connectSpeech } from "./providers/speech";
 import { extractWithOllama } from "./providers/ollama";
 import { extractWithOpenAI } from "./providers/openai";
 import { suggestSpeakers } from "./providers/speakers";
+import { interpretCorrection } from "./providers/corrections";
 
 export type AppOptions = {
   mode: "demo" | "clinic";
@@ -204,6 +205,7 @@ export async function createApp(options: AppOptions) {
     mode: options.mode,
     speech: Boolean(options.sarvamKey),
     extraction: extractionReady,
+    corrections: Boolean(options.openaiKey),
     extractionProvider,
     languages,
     testedLanguages: [],
@@ -522,6 +524,35 @@ export async function createApp(options: AppOptions) {
       revision: draft.revision,
     };
   });
+  app.post(
+    "/drafts/:id/interpret-correction",
+    { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    async (req) => {
+      const ctx = await auth(req),
+        id = (req.params as { id: string }).id,
+        input = z
+          .object({
+            revision: z.number().int().positive(),
+            instruction: z.string().trim().min(3).max(2000),
+          })
+          .strict()
+          .parse(req.body),
+        draft = await service.draft(ctx, id);
+      if (draft.status !== "draft")
+        throw new DomainError("Approved records change only by amendment", 409);
+      if (draft.revision !== input.revision)
+        throw new DomainError(
+          "Record changed. Reload before applying a correction.",
+          409,
+        );
+      if (!openaiConfig)
+        throw new DomainError(
+          "Spoken corrections need OpenAI configured. Choose the field and enter its new value instead.",
+          503,
+        );
+      return interpretCorrection(input.instruction, draft, openaiConfig);
+    },
+  );
   app.post("/drafts/:id/submit", async (req) => {
     const input = z
       .object({
