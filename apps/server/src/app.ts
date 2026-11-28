@@ -357,6 +357,13 @@ export async function createApp(options: AppOptions) {
         .parse(req.body),
     ),
   );
+  app.get("/today", async (req) =>
+    service.today(
+      await auth(req),
+      z.object({ since: z.iso.datetime({ offset: true }) }).parse(req.query)
+        .since,
+    ),
+  );
   app.get("/search", async (req) =>
     service.searchVisits(
       await auth(req),

@@ -221,6 +221,24 @@ export type Capabilities = {
   limits: { maxMinutes: number };
   auth: { url: string; anonKey: string } | null;
 };
+/** The clinic's day: drafts still to approve, and visits approved today. */
+export type DaySummary = {
+  drafts: {
+    id: string;
+    patientId: string;
+    patientName: string;
+    updatedAt: string;
+    complaint: string | null;
+    amendment: boolean;
+  }[];
+  approved: {
+    id: string;
+    patientId: string;
+    patientName: string;
+    approvedAt: string;
+    complaint: string | null;
+  }[];
+};
 /** An approved visit whose record mentions a search term. */
 export type VisitSearchHit = {
   visitId: string;

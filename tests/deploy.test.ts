@@ -101,3 +101,37 @@ it("finds approved visits by the words in their record", async () => {
   expect(await search("re")).toEqual([]);
   expect(await search("nothing like this")).toEqual([]);
 });
+
+it("summarises the day: open drafts and visits approved since midnight", async () => {
+  const app = await setup(await tempDir());
+  const cookie = String(
+    (await demoLogin(app, "x")).headers["set-cookie"],
+  ).split(";")[0];
+  await app.inject({
+    method: "POST",
+    url: "/consultations",
+    headers: { origin, cookie },
+    payload: {
+      patientId: "pt-arjun",
+      consent: true,
+      language: "en-IN",
+      noteLanguage: "en-IN",
+      sourceMode: "manual",
+    },
+  });
+  const day = (
+    await app.inject({
+      url: `/today?since=${encodeURIComponent("2026-11-21T00:00:00.000Z")}`,
+      headers: { cookie },
+    })
+  ).json();
+  expect(day.drafts.map((d: { patientName: string }) => d.patientName)).toEqual(
+    ["Arjun Desai"],
+  );
+  expect(day.approved).toEqual([]);
+  const bad = await app.inject({
+    url: "/today?since=yesterday",
+    headers: { cookie },
+  });
+  expect(bad.statusCode).toBe(400);
+});

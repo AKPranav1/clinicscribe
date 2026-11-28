@@ -15,6 +15,7 @@ import {
   type FieldKey,
   type Patient,
   type StartInput,
+  type DaySummary,
   type Visit,
   type VisitSearchHit,
 } from "@clinicscribe/contracts";
@@ -49,6 +50,35 @@ export class ClinicService {
         p.clinicId === ctx.clinicId &&
         `${p.name} ${p.id}`.toLowerCase().includes(query.toLowerCase()),
     );
+  }
+  /** Open drafts (oldest first) and visits approved since `since`. */
+  async today(ctx: DoctorContext, since: string): Promise<DaySummary> {
+    const state = await this.repository.read(ctx);
+    const name = (id: string) =>
+      state.patients.find((p) => p.id === id)?.name ?? "Unknown patient";
+    return {
+      drafts: state.drafts
+        .filter((d) => d.clinicId === ctx.clinicId && d.status === "draft")
+        .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
+        .map((d) => ({
+          id: d.id,
+          patientId: d.patientId,
+          patientName: name(d.patientId),
+          updatedAt: d.updatedAt,
+          complaint: d.fields.complaint.value,
+          amendment: Boolean(d.amendsVisitId),
+        })),
+      approved: state.visits
+        .filter((v) => v.clinicId === ctx.clinicId && v.approvedAt >= since)
+        .sort((a, b) => b.approvedAt.localeCompare(a.approvedAt))
+        .map((v) => ({
+          id: v.id,
+          patientId: v.patientId,
+          patientName: name(v.patientId),
+          approvedAt: v.approvedAt,
+          complaint: v.fields.complaint.value,
+        })),
+    };
   }
   /**
    * Approved visits whose record mentions the term (symptom, finding,
