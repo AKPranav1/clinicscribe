@@ -210,10 +210,26 @@ export type Capabilities = {
   extraction: boolean;
   /** Spoken correction instructions can be interpreted. */
   corrections?: boolean;
+  /** Patient handouts can be written. */
+  handouts?: boolean;
   languages: typeof languages;
   testedLanguages: string[];
   limits: { maxMinutes: number };
   auth: { url: string; anonKey: string } | null;
+};
+/** A take-home note in the patient's language, written from an approved visit. */
+export type PatientHandout = {
+  language: string;
+  summary: string;
+  /** Names and doses are copied from the record; only instructions are written. */
+  medicines: {
+    name: string;
+    dose: string | null;
+    instructions: string | null;
+  }[];
+  tests: string | null;
+  followUp: string | null;
+  allergies: string | null;
 };
 /** One change proposed from a spoken correction; applied only by the doctor. */
 export type CorrectionProposal =

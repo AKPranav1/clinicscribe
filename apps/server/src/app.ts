@@ -34,6 +34,7 @@ import { extractWithOllama } from "./providers/ollama";
 import { extractWithOpenAI } from "./providers/openai";
 import { suggestSpeakers } from "./providers/speakers";
 import { interpretCorrection } from "./providers/corrections";
+import { writeHandout } from "./providers/handout";
 
 export type AppOptions = {
   mode: "demo" | "clinic";
@@ -229,6 +230,7 @@ export async function createApp(options: AppOptions) {
     speech: Boolean(options.sarvamKey),
     extraction: extractionReady,
     corrections: Boolean(options.openaiKey),
+    handouts: Boolean(options.openaiKey),
     extractionProvider,
     languages,
     testedLanguages: [],
@@ -340,6 +342,24 @@ export async function createApp(options: AppOptions) {
   );
   app.get("/visits/:id", async (req) =>
     service.visit(await auth(req), (req.params as { id: string }).id),
+  );
+  app.post(
+    "/visits/:id/handout",
+    { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    async (req) => {
+      const ctx = await auth(req),
+        { language } = z
+          .object({ language: languageSchema })
+          .strict()
+          .parse(req.body),
+        visit = await service.visit(ctx, (req.params as { id: string }).id);
+      if (!openaiConfig)
+        throw new DomainError(
+          "Patient handouts need OpenAI configured. Print the record instead.",
+          503,
+        );
+      return writeHandout(visit, language, openaiConfig);
+    },
   );
   app.post("/visits/:id/amend", async (req) =>
     service.amend(
