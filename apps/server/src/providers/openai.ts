@@ -30,12 +30,23 @@ export function openAiSchema(): Record<string, unknown> {
   return strip(z.toJSONSchema(noteSchema)) as Record<string, unknown>;
 }
 
-export async function extractWithOpenAI(
-  segments: TranscriptSegment[],
-  noteLanguage: string,
-  config: { key: string; model: string; baseUrl?: string },
+export type OpenAIConfig = { key: string; model: string; baseUrl?: string };
+
+/**
+ * One Chat Completions call with a strict JSON schema. Returns the parsed
+ * JSON. Errors are written for the doctor and never echo upstream bodies.
+ */
+export async function requestOpenAIJson(
+  config: OpenAIConfig,
+  request: {
+    system: string;
+    user: string;
+    schemaName: string;
+    schema: Record<string, unknown>;
+    timeoutMs?: number;
+  },
   transport: typeof fetch = fetch,
-): Promise<Note> {
+): Promise<unknown> {
   let response: Response;
   try {
     response = await transport(
@@ -46,22 +57,19 @@ export async function extractWithOpenAI(
           "Content-Type": "application/json",
           Authorization: `Bearer ${config.key}`,
         },
-        signal: AbortSignal.timeout(60000),
+        signal: AbortSignal.timeout(request.timeoutMs ?? 60000),
         body: JSON.stringify({
           model: config.model,
           messages: [
-            { role: "system", content: instructions },
-            {
-              role: "user",
-              content: JSON.stringify({ noteLanguage, segments }),
-            },
+            { role: "system", content: request.system },
+            { role: "user", content: request.user },
           ],
           response_format: {
             type: "json_schema",
             json_schema: {
-              name: "consultation_note",
+              name: request.schemaName,
               strict: true,
-              schema: openAiSchema(),
+              schema: request.schema,
             },
           },
           // Newer and reasoning models only accept the default temperature.
@@ -83,10 +91,9 @@ export async function extractWithOpenAI(
           ? "OpenAI rate limit or quota reached. Your draft is unchanged; try again shortly."
           : response.status === 404
             ? `OpenAI model "${config.model}" is not available to this key. Check OPENAI_MODEL.`
-            : "OpenAI could not prepare the form. Your draft is unchanged; try again.",
+            : "OpenAI could not complete the request. Your draft is unchanged; try again.",
       503,
     );
-  let content: unknown;
   try {
     const body = (await response.json()) as {
       choices?: { message?: { content?: string | null; refusal?: string } }[];
@@ -94,14 +101,32 @@ export async function extractWithOpenAI(
     const message = body.choices?.[0]?.message;
     if (message?.refusal)
       throw new ProviderError(
-        "OpenAI declined to prepare this note. Your draft is unchanged; fill the form manually.",
+        "OpenAI declined this request. Your draft is unchanged; continue manually.",
       );
-    content = JSON.parse(message?.content ?? "");
+    return JSON.parse(message?.content ?? "");
   } catch (error) {
     if (error instanceof ProviderError) throw error;
     throw new ProviderError(
       "OpenAI returned an unreadable response. Your draft is unchanged; try again.",
     );
   }
+}
+
+export async function extractWithOpenAI(
+  segments: TranscriptSegment[],
+  noteLanguage: string,
+  config: OpenAIConfig,
+  transport: typeof fetch = fetch,
+): Promise<Note> {
+  const content = await requestOpenAIJson(
+    config,
+    {
+      system: instructions,
+      user: JSON.stringify({ noteLanguage, segments }),
+      schemaName: "consultation_note",
+      schema: openAiSchema(),
+    },
+    transport,
+  );
   return validateExtractedNote(content as Note, segments);
 }
