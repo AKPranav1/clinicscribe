@@ -13,6 +13,8 @@ import {
   fieldLabels,
   medicationKeys,
   languages,
+  readDuration,
+  readFrequency,
   type Patient,
   type PatientHandout,
   type Visit,
@@ -182,6 +184,50 @@ export function VisitView({
           </div>
         ))}
       </dl>
+      {visit.medications.some(
+        (m) => m.category === "doctor-prescribed" && m.name.value,
+      ) ? (
+        <table className="prescription-table">
+          <caption>℞ Prescription</caption>
+          <thead>
+            <tr>
+              <th scope="col">Medicine</th>
+              <th scope="col">Dose</th>
+              <th scope="col">When</th>
+              <th scope="col">For</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visit.medications
+              .filter((m) => m.category === "doctor-prescribed" && m.name.value)
+              .map((m) => {
+                const f = readFrequency(m.frequency.value);
+                return (
+                  <tr key={m.id}>
+                    <td dir="auto">
+                      {m.name.value}
+                      {m.route.value ? ` (${m.route.value})` : ""}
+                    </td>
+                    <td dir="auto">
+                      {[m.dose.value, m.unit.value].filter(Boolean).join(" ") ||
+                        "—"}
+                    </td>
+                    <td dir="auto">
+                      {f
+                        ? `${f.pattern ?? f.code} · ${f.label}`
+                        : (m.frequency.value ?? "—")}
+                    </td>
+                    <td dir="auto">
+                      {readDuration(m.duration.value) ??
+                        m.duration.value ??
+                        "—"}
+                    </td>
+                  </tr>
+                );
+              })}
+          </tbody>
+        </table>
+      ) : null}
       {visit.medications.map((m, i) => (
         <div className="approved-medication" key={m.id}>
           <h3>

@@ -22,6 +22,8 @@ import {
   fieldKeys,
   fieldLabels,
   medicationKeys,
+  readDuration,
+  readFrequency,
   type Draft,
   type FieldKey,
   type Medication,
@@ -345,6 +347,21 @@ export function ConsultationForm({
                         updateMedication(m.id, k, e.target.value)
                       }
                     />
+                    {k === "frequency" && readFrequency(m[k].value) ? (
+                      <small className="notation-hint">
+                        = {readFrequency(m[k].value)!.code}
+                        {readFrequency(m[k].value)!.pattern
+                          ? ` (${readFrequency(m[k].value)!.pattern})`
+                          : ""}
+                      </small>
+                    ) : null}
+                    {k === "duration" &&
+                    readDuration(m[k].value) &&
+                    readDuration(m[k].value) !== m[k].value?.trim() ? (
+                      <small className="notation-hint">
+                        = {readDuration(m[k].value)}
+                      </small>
+                    ) : null}
                   </label>
                 ))}
               </div>
