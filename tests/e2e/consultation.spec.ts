@@ -27,6 +27,7 @@ test("doctor can autofill, edit, review, submit, and reopen the exact saved reco
     "Symptom history",
     "Relevant medical history",
     "Allergies",
+    "Vitals",
     "Examination findings",
     "Doctor’s assessment",
     "Tests requested",
@@ -235,7 +236,7 @@ test("keyboard review approves an edited field without bouncing, then amends the
     .getByLabel("Follow-up instructions", { exact: true })
     .fill("Return in five days.");
   await page.getByLabel("Main complaint", { exact: true }).focus();
-  for (let i = 0; i < 8; i++) await page.keyboard.press("Control+Enter");
+  for (let i = 0; i < 9; i++) await page.keyboard.press("Control+Enter");
   await expect(page.getByText(/^Confirm:/)).toHaveCount(0);
   await page
     .getByLabel("I have checked this medication, including missing details.")
@@ -266,7 +267,7 @@ test("keyboard review approves an edited field without bouncing, then amends the
   await expect(page.getByText(/Previous visits/)).toBeVisible();
   await page.getByLabel("Allergies", { exact: true }).fill("Penicillin (rash)");
   await page.getByLabel("Main complaint", { exact: true }).focus();
-  for (let i = 0; i < 8; i++) await page.keyboard.press("Control+Enter");
+  for (let i = 0; i < 9; i++) await page.keyboard.press("Control+Enter");
   await page
     .getByLabel("I have checked this medication, including missing details.")
     .check();

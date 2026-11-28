@@ -39,6 +39,8 @@ Live runs with `gpt-6-luna` on the 11 synthetic cases. Agreement with expected f
 
 ### Extraction (`npm run eval -- --provider openai`)
 
+Latest run, 12 cases including spoken vitals (case 12): 100% field accuracy, 0 invented values, 0 unexpected medications. The table below is the 11-case run.
+
 | Metric | 11 cases, `gpt-6-luna` | First 8 cases, `gpt-4.1-mini` |
 | --- | --- | --- |
 | Field accuracy | 100% | 84% |

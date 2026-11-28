@@ -24,6 +24,7 @@ import {
   medicationKeys,
   readDuration,
   readFrequency,
+  vitalsWarnings,
   type Draft,
   type FieldKey,
   type Medication,
@@ -232,6 +233,13 @@ export function ConsultationForm({
               {f.flags.length ? (
                 <span className="field-warning">{f.flags.join(" · ")}</span>
               ) : null}
+              {key === "vitals"
+                ? vitalsWarnings(f.value).map((w) => (
+                    <span className="field-warning" key={w}>
+                      {w}
+                    </span>
+                  ))
+                : null}
               {blockers.evidence.includes(key) ? (
                 <span className="field-warning">
                   Its source quote is no longer in the transcript. Correct or

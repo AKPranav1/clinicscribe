@@ -40,7 +40,7 @@ The complete [implementation plan](docs/superpowers/plans/2026-11-27-clinicscrib
 - [x] Capture: real pause/resume on one speech session, bulk speaker labels, and doctor corrections to recognised text with an audit trail.
 - [x] Extraction: provider errors shown to the doctor, a minimum length for evidence quotes, and partial acceptance that flags unverifiable values instead of discarding the note.
 - [x] Records: linked amendments, print/PDF, normalised Supabase tables (migration 002), and persistent sliding sessions with Supabase token refresh.
-- [x] Evaluation harness (`npm run eval`, `npm run eval:speakers`) with 11 synthetic multilingual cases.
+- [x] Evaluation harness (`npm run eval`, `npm run eval:speakers`) with 12 synthetic multilingual cases.
 - [ ] Credentialed testing of live microphone transcription (Sarvam) and correction dictation. Live model output is tested with OpenAI only.
 - [x] Hands-free capture with Wispr Flow: one box takes both voices; preparing the form splits it into turns and suggests speakers (spoken labels such as "Doctor:" are honoured). Prescriptions or assessments resting on a suggested speaker are flagged for the doctor.
 - [x] Doctor dictation mode, recorded as the doctor's own words, and spoken corrections ("the dose is 500, not 650") previewed before they apply.
@@ -48,6 +48,7 @@ The complete [implementation plan](docs/superpowers/plans/2026-11-27-clinicscrib
 - [x] Allergy checks: a prescribed medicine that matches an allergy recorded this visit or earlier (same medicine, same class, or a known cross-reaction such as penicillin and cephalosporins) shows a warning. Rule-based with Indian brand names; it warns and never blocks.
 - [x] Structured prescriptions: spoken frequencies and durations (including Hindi and Hinglish, such as "din mein do baar", "teen din") are read as Indian notation (1-0-1, BD, TDS, SOS) beside the field, and approved visits print a ℞ table.
 - [x] Continuity between visits: the previous-visits panel offers to carry forward past history, allergies and the last visit's prescriptions (as patient-reported medicines). Nothing is copied automatically; carried values count as the doctor's entries and still need confirming.
+- [x] Vitals field: dictated vitals are recorded in standard notation (BP 150/96 mmHg, temperature 101.4 °F) and implausible numbers (pulse 8, SpO2 198) are flagged as probably misheard. Older records gain the field when read.
 - [x] One public port: the browser calls `/api` and Next.js forwards it, so hosts expose only port 3000. Per-visitor rate limits behind proxies (`TRUST_PROXY`) and an optional demo reset (`DEMO_RESET_HOURS`). See [deploying on one port](docs/setup.md#deploying-on-one-port).
 - [ ] Execute the Supabase migrations (001 and 002) with RLS tests, and the Docker image, in a configured environment. Files and setup instructions are supplied.
 
@@ -65,7 +66,7 @@ See [setup and provider instructions](docs/setup.md), [demo walkthrough](docs/de
 
 ## Verification
 
-Latest local checks: **102 unit/API tests and 11 browser tests passed**, alongside lint, TypeScript, and the production build. Browser coverage includes save/reload, review gates, failed saves, draft reopening, unsaved-change protection, keyboard review, amendments, autosave, and 390/768/1440-pixel layouts.
+Latest local checks: **105 unit/API tests and 11 browser tests passed**, alongside lint, TypeScript, and the production build. Browser coverage includes save/reload, review gates, failed saves, draft reopening, unsaved-change protection, keyboard review, amendments, autosave, and 390/768/1440-pixel layouts.
 
 Run `npm run eval -- --provider fixture|openai|gemini|ollama` to score extraction on the synthetic cases in `eval/cases/` (see [evaluation limits](docs/evaluation.md)).
 
