@@ -56,6 +56,8 @@ export type AppOptions = {
   trustProxy?: boolean | string | ((address: string, hop: number) => boolean);
   /** Demo mode: restore the fictional starting records every N hours. */
   demoResetHours?: number;
+  /** Requests per visitor per minute (default 180). */
+  rateLimitPerMinute?: number;
 };
 export async function createApp(options: AppOptions) {
   if (
@@ -80,7 +82,10 @@ export async function createApp(options: AppOptions) {
     credentials: true,
     methods: ["GET", "HEAD", "POST", "PATCH", "OPTIONS"],
   });
-  await app.register(rateLimit, { max: 180, timeWindow: "1 minute" });
+  await app.register(rateLimit, {
+    max: options.rateLimitPerMinute ?? 180,
+    timeWindow: "1 minute",
+  });
   await app.register(websocket, { options: { maxPayload: 20000 } });
   const repository =
     options.mode === "clinic"

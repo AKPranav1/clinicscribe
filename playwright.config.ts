@@ -29,6 +29,8 @@ export default defineConfig({
       EXTRACTION_PROVIDER: "none",
       SPEECH_PROVIDER: "none",
       OPENAI_API_KEY: "",
+      // The suite makes more requests per minute than one visitor would.
+      RATE_LIMIT_PER_MINUTE: "2000",
     },
   },
 });

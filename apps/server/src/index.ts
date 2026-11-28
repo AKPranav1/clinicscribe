@@ -53,6 +53,9 @@ const app = await createApp({
   ollamaModel: process.env.OLLAMA_MODEL,
   trustProxy,
   demoResetHours: resetHours,
+  rateLimitPerMinute: process.env.RATE_LIMIT_PER_MINUTE
+    ? Number(process.env.RATE_LIMIT_PER_MINUTE)
+    : undefined,
 });
 await app.listen({
   host: process.env.API_HOST ?? process.env.HOST ?? "127.0.0.1",
