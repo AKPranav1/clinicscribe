@@ -2,9 +2,10 @@
  * Runs the synthetic evaluation cases through one extraction provider and
  * writes a JSON and Markdown report.
  *
- *   npm run eval -- --provider fixture|gemini|ollama [--cases dir] [--out dir]
+ *   npm run eval -- --provider fixture|gemini|ollama|openai [--cases dir] [--out dir]
  *
- * Gemini needs GEMINI_API_KEY (and optional GEMINI_MODEL); Ollama uses
+ * Gemini needs GEMINI_API_KEY (and optional GEMINI_MODEL); OpenAI needs
+ * OPENAI_API_KEY (and optional OPENAI_MODEL); Ollama uses
  * OLLAMA_BASE_URL / OLLAMA_MODEL. Only synthetic, fictional cases belong in
  * the cases directory: transcripts are sent to the chosen provider.
  */
@@ -15,6 +16,7 @@ import type { Note, TranscriptSegment } from "@clinicscribe/contracts";
 import { sampleSegments } from "../../../../packages/contracts/src/fixtures";
 import { extractFixture, extractWithGemini } from "../providers/extraction";
 import { extractWithOllama } from "../providers/ollama";
+import { extractWithOpenAI } from "../providers/openai";
 import {
   scoreCase,
   summarise,
@@ -31,17 +33,21 @@ const { values } = parseArgs({
   },
 });
 const provider = values.provider!;
-if (!["fixture", "gemini", "ollama"].includes(provider))
-  throw new Error("--provider must be fixture, gemini, or ollama");
+if (!["fixture", "gemini", "ollama", "openai"].includes(provider))
+  throw new Error("--provider must be fixture, gemini, ollama, or openai");
+if (provider === "openai" && !process.env.OPENAI_API_KEY)
+  throw new Error("Set OPENAI_API_KEY to evaluate OpenAI");
 if (provider === "gemini" && !process.env.GEMINI_API_KEY)
   throw new Error("Set GEMINI_API_KEY to evaluate Gemini");
 
 const model =
   provider === "gemini"
     ? (process.env.GEMINI_MODEL ?? "gemini-2.5-flash")
-    : provider === "ollama"
-      ? (process.env.OLLAMA_MODEL ?? "qwen3:8b")
-      : "sample-fixture-v1";
+    : provider === "openai"
+      ? (process.env.OPENAI_MODEL ?? "gpt-6-luna")
+      : provider === "ollama"
+        ? (process.env.OLLAMA_MODEL ?? "qwen3:8b")
+        : "sample-fixture-v1";
 
 async function extract(
   segments: TranscriptSegment[],
@@ -51,6 +57,11 @@ async function extract(
   if (provider === "ollama")
     return extractWithOllama(segments, noteLanguage, {
       baseUrl: process.env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434",
+      model,
+    });
+  if (provider === "openai")
+    return extractWithOpenAI(segments, noteLanguage, {
+      key: process.env.OPENAI_API_KEY!,
       model,
     });
   return extractWithGemini(
