@@ -25,6 +25,7 @@ import { ConsultationForm } from "./consultation-form";
 import { TranscriptPanel } from "./transcript-panel";
 import { PreviousVisits } from "./previous-visits";
 import { speakFeedback } from "../../lib/feedback";
+import { forgetLocal, keepLocally, restorable } from "../../lib/offline";
 
 export function ConsultationWorkspace({
   initial,
@@ -75,6 +76,10 @@ export function ConsultationWorkspace({
     urls = useRef<string[]>([]),
     correctionCapture = useRef<CaptureSession | null>(null),
     correctionAbort = useRef<AbortController | null>(null);
+  const [online, setOnline] = useState(
+      () => typeof navigator === "undefined" || navigator.onLine,
+    ),
+    [restore, setRestore] = useState(() => restorable(initial));
   const [saveState, setSaveState] = useState<"idle" | "saving" | "error">(
     "idle",
   );
@@ -86,6 +91,7 @@ export function ConsultationWorkspace({
     busyRef = useRef(false),
     dirtyRef = useRef(false);
   const change = (next: Draft) => {
+    keepLocally(next);
     latest.current = next;
     localVersion.current++;
     dirtyRef.current = true;
@@ -94,6 +100,7 @@ export function ConsultationWorkspace({
     onUnsavedChange(true);
   };
   const acceptSaved = (next: Draft) => {
+    forgetLocal(next.id);
     latest.current = next;
     dirtyRef.current = false;
     setSaveState("idle");
@@ -163,7 +170,7 @@ export function ConsultationWorkspace({
     });
   };
   const autosave = () => {
-    if (busyRef.current || pending.current) return;
+    if (busyRef.current || pending.current || !navigator.onLine) return;
     setSaveState("saving");
     persist()
       .then(() => setSaveState("idle"))
@@ -172,6 +179,22 @@ export function ConsultationWorkspace({
   useEffect(() => {
     busyRef.current = busy;
   }, [busy]);
+  // Connection: pause autosave offline, save as soon as it returns.
+  useEffect(() => {
+    const up = () => {
+      setOnline(true);
+      if (dirtyRef.current) autosave();
+    };
+    const down = () => setOnline(false);
+    window.addEventListener("online", up);
+    window.addEventListener("offline", down);
+    return () => {
+      window.removeEventListener("online", up);
+      window.removeEventListener("offline", down);
+    };
+    // autosave reads refs only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Edits: save a few seconds after the doctor stops typing.
   useEffect(() => {
     if (!dirty || busy || connecting || recording) return;
@@ -488,6 +511,36 @@ export function ConsultationWorkspace({
           </span>
         </div>
       ) : null}
+      {restore ? (
+        <div className="inline-warning restore-banner" role="alert">
+          <span>
+            Unsaved edits from{" "}
+            {new Date(restore.savedAt).toLocaleTimeString("en-IN", {
+              hour: "numeric",
+              minute: "2-digit",
+            })}{" "}
+            were found in this tab.
+          </span>
+          <button
+            className="secondary"
+            onClick={() => {
+              change(restore.draft);
+              setRestore(null);
+            }}
+          >
+            Restore them
+          </button>
+          <button
+            className="text-button"
+            onClick={() => {
+              forgetLocal(restore.draft.id);
+              setRestore(null);
+            }}
+          >
+            Discard
+          </button>
+        </div>
+      ) : null}
       <div className="workspace-note">
         <span>
           <Info size={15} />
@@ -495,13 +548,15 @@ export function ConsultationWorkspace({
         </span>
         <span className={dirty ? "unsaved-label" : "saved-label"}>
           <Save size={14} />
-          {!dirty
-            ? "Draft saved"
-            : saveState === "saving"
-              ? "Saving…"
-              : saveState === "error"
-                ? "Autosave failed. Use Save draft to retry."
-                : "Unsaved changes"}
+          {!online
+            ? "Offline. Edits are kept in this tab and save when you reconnect."
+            : !dirty
+              ? "Draft saved"
+              : saveState === "saving"
+                ? "Saving…"
+                : saveState === "error"
+                  ? "Autosave failed. Use Save draft to retry."
+                  : "Unsaved changes"}
         </span>
       </div>
       <label className="checkbox-row spoken-toggle">

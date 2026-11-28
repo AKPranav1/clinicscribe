@@ -503,3 +503,36 @@ test("today lists drafts waiting for approval and opens them", async ({
     page.getByRole("button", { name: "Save draft", exact: true }),
   ).toBeVisible();
 });
+
+test("keeps edits while offline and saves them on reconnect", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Enter demo workspace" }).click();
+  await page
+    .getByRole("button", { name: "Open Rahul Banerjee", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "New consultation", exact: true })
+    .click();
+  await page.getByRole("button", { name: /Sample consultation/ }).click();
+  await page
+    .getByLabel("The patient has agreed to recording and processing.")
+    .check();
+  await page.getByRole("button", { name: "Start sample consultation" }).click();
+  await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();
+  await context.setOffline(true);
+  await page
+    .getByLabel("Follow-up instructions", { exact: true })
+    .fill("Written while the clinic internet was down.");
+  await expect(page.getByText(/^Offline\. Edits are kept/)).toBeVisible();
+  await context.setOffline(false);
+  await expect(page.getByText("Draft saved", { exact: true })).toBeVisible({
+    timeout: 15000,
+  });
+  await page.reload();
+  await expect(
+    page.getByLabel("Follow-up instructions", { exact: true }),
+  ).toHaveValue("Written while the clinic internet was down.");
+});

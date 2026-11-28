@@ -2673,3 +2673,11 @@ kbd {
   gap: 6px;
   text-decoration: none;
 }
+
+.restore-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+}

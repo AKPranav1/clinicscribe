@@ -31,6 +31,7 @@ import {
   type Visit,
 } from "@clinicscribe/contracts";
 import { api, formatDate, navigateQuery, post } from "../lib/api";
+import { forgetAllLocal } from "../lib/offline";
 import { Modal } from "./modal";
 import { Directory } from "../features/patients/directory";
 import { StartDialog } from "../features/consultation/start-dialog";
@@ -458,6 +459,7 @@ export default function ClinicApp() {
                 )
                   return;
                 setUnsaved(false);
+                forgetAllLocal();
                 await post("/auth/logout");
                 setSession(null);
                 setPatient(null);
