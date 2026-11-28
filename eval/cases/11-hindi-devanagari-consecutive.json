@@ -1,0 +1,30 @@
+{
+  "id": "11-hindi-devanagari-consecutive",
+  "description": "Hindi in Devanagari with the same speaker talking several times in a row.",
+  "language": "hi-IN",
+  "noteLanguage": "en-IN",
+  "segments": [
+    { "speakerRole": "patient", "text": "डॉक्टर साहब, चार दिन से पेट में दर्द है।" },
+    { "speakerRole": "patient", "text": "खाना खाने के बाद जलन होती है।" },
+    { "speakerRole": "patient", "text": "रात को और ज़्यादा होता है।" },
+    { "speakerRole": "doctor", "text": "कोई दवाई से एलर्जी है?" },
+    { "speakerRole": "patient", "text": "नहीं।" },
+    {
+      "speakerRole": "doctor",
+      "text": "पैंटोप्राज़ोल 40 mg सुबह खाली पेट, दस दिन तक लीजिए।"
+    },
+    {
+      "speakerRole": "doctor",
+      "text": "तला हुआ खाना बंद कीजिए। दो हफ़्ते बाद दिखाइए।"
+    }
+  ],
+  "expected": {
+    "fields": {
+      "complaint": [],
+      "followUp": []
+    },
+    "medications": [
+      { "name": "पैंटोप्राज़ोल", "category": "doctor-prescribed", "dose": ["40"] }
+    ]
+  }
+}

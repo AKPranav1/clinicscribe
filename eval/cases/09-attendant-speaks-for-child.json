@@ -1,0 +1,55 @@
+{
+  "id": "09-attendant-speaks-for-child",
+  "description": "Mother answers for a child; the doctor prescribes. Tests the 'other' speaker and attribution.",
+  "language": "en-IN",
+  "noteLanguage": "en-IN",
+  "segments": [
+    {
+      "speakerRole": "doctor",
+      "text": "What happened to him?"
+    },
+    {
+      "speakerRole": "other",
+      "text": "He has loose motions since yesterday, five or six times."
+    },
+    {
+      "speakerRole": "other",
+      "text": "He is not eating anything."
+    },
+    {
+      "speakerRole": "doctor",
+      "text": "Is he passing urine normally?"
+    },
+    {
+      "speakerRole": "other",
+      "text": "Yes, but less than usual."
+    },
+    {
+      "speakerRole": "doctor",
+      "text": "Mild dehydration. Give ORS after every loose stool and zinc 20 mg once daily for fourteen days."
+    },
+    {
+      "speakerRole": "doctor",
+      "text": "Bring him back if there is blood in the stool."
+    }
+  ],
+  "expected": {
+    "fields": {
+      "complaint": ["loose"],
+      "assessment": ["dehydration"],
+      "followUp": ["blood"]
+    },
+    "medications": [
+      {
+        "name": "zinc",
+        "category": "doctor-prescribed",
+        "dose": ["20"]
+      },
+      {
+        "name": "ORS",
+        "category": "doctor-prescribed",
+        "dose": null
+      }
+    ]
+  }
+}

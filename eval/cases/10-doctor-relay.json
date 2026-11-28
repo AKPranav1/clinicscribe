@@ -1,0 +1,51 @@
+{
+  "id": "10-doctor-relay",
+  "description": "The doctor repeats the patient's words aloud; patient lines are short. Tests relay phrases and short replies. Colloquial 'sugar' must be kept as said, not reinterpreted.",
+  "language": "en-IN",
+  "noteLanguage": "en-IN",
+  "segments": [
+    {
+      "speakerRole": "doctor",
+      "text": "Tell me, what is the problem?"
+    },
+    {
+      "speakerRole": "patient",
+      "text": "Back pain."
+    },
+    {
+      "speakerRole": "doctor",
+      "text": "So you are saying lower back pain for two weeks, worse when you bend?"
+    },
+    {
+      "speakerRole": "patient",
+      "text": "Yes."
+    },
+    {
+      "speakerRole": "doctor",
+      "text": "Any diabetes or blood pressure?"
+    },
+    {
+      "speakerRole": "patient",
+      "text": "Sugar is there, I take metformin 500 twice a day."
+    },
+    {
+      "speakerRole": "doctor",
+      "text": "Okay. Straight leg raise is normal. Do the back exercises daily and come back in two weeks."
+    }
+  ],
+  "expected": {
+    "fields": {
+      "complaint": ["back"],
+      "pastHistory": ["sugar"],
+      "findings": ["leg"],
+      "followUp": ["two weeks"]
+    },
+    "medications": [
+      {
+        "name": "metformin",
+        "category": "historical",
+        "dose": ["500"]
+      }
+    ]
+  }
+}
