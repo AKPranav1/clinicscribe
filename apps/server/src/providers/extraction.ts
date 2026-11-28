@@ -5,6 +5,7 @@ import {
   emptyNote,
   medicationKeys,
   noteSchema,
+  SPEAKER_SUGGESTED_FLAG,
   validateEvidence,
   type Note,
   type TranscriptSegment,
@@ -102,15 +103,22 @@ export function validateExtractedNote(
     throw new ProviderError(
       "Generated evidence did not match the transcript. Your draft is unchanged.",
     );
+  const speakerOf = (id: string) => segments.find((s) => s.id === id);
+  /** Doctor attribution rests on a speaker that software only suggested. */
+  const suggestedDoctor = (f: { evidence: { segmentId: string }[] }) =>
+    f.evidence.some(
+      (e) => speakerOf(e.segmentId)?.speakerSource === "suggested",
+    );
   const assessment = note.fields.assessment;
   if (
     assessment.value &&
     assessment.evidence.some(
-      (e) =>
-        segments.find((s) => s.id === e.segmentId)?.speakerRole !== "doctor",
+      (e) => speakerOf(e.segmentId)?.speakerRole !== "doctor",
     )
   )
     assessment.flags.push("Verify doctor attribution");
+  else if (assessment.value && suggestedDoctor(assessment))
+    assessment.flags.push(SPEAKER_SUGGESTED_FLAG);
   for (const m of note.medications) {
     m.confirmed = false;
     if (
@@ -122,7 +130,8 @@ export function validateExtractedNote(
     ) {
       m.category = "unclear";
       m.name.flags.push("Verify doctor attribution");
-    }
+    } else if (m.category === "doctor-prescribed" && suggestedDoctor(m.name))
+      m.name.flags.push(SPEAKER_SUGGESTED_FLAG);
   }
   return note;
 }

@@ -7,6 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import {
   draftPatchSchema,
+  isRawCapture,
   languages,
   languageSchema,
   type DoctorContext,
@@ -31,6 +32,7 @@ import { extractFixture, extractWithGemini } from "./providers/extraction";
 import { connectSpeech } from "./providers/speech";
 import { extractWithOllama } from "./providers/ollama";
 import { extractWithOpenAI } from "./providers/openai";
+import { suggestSpeakers } from "./providers/speakers";
 
 export type AppOptions = {
   mode: "demo" | "clinic";
@@ -333,7 +335,13 @@ export async function createApp(options: AppOptions) {
           consent: z.boolean(),
           language: languageSchema,
           noteLanguage: languageSchema.refine((v) => v !== "auto"),
-          sourceMode: z.enum(["sample", "live", "manual"]),
+          sourceMode: z.enum([
+            "sample",
+            "live",
+            "manual",
+            "conversation",
+            "dictation",
+          ]),
         })
         .strict()
         .parse(req.body),
@@ -376,6 +384,36 @@ export async function createApp(options: AppOptions) {
       transcript: sampleSegments(input.language),
     });
   });
+  const openaiConfig = options.openaiKey
+    ? { key: options.openaiKey, model: openaiModel }
+    : undefined;
+  /** Replaces raw hands-free text with turns and suggested speakers. */
+  const splitCapture = async (
+    ctx: DoctorContext,
+    draft: Awaited<ReturnType<typeof service.draft>>,
+  ) => {
+    const raw = draft.transcript[0];
+    const turns = await suggestSpeakers(
+      [{ text: raw.text, atMs: 0 }],
+      openaiConfig,
+    );
+    return service.save(ctx, draft.id, draft.revision, {
+      transcript: turns.map((t, i) => ({
+        id: `${draft.id}-t${i}`,
+        sequence: i,
+        startMs: t.startMs,
+        endMs: t.startMs,
+        text: t.text,
+        languageCode: raw.languageCode,
+        speakerId: null,
+        speakerRole: t.speakerRole,
+        // A spoken label ("Doctor: …") was said deliberately; only model
+        // guesses need the doctor's confirmation.
+        speakerSource: t.basis === "model" ? "suggested" : "confirmed",
+        final: true,
+      })),
+    });
+  };
   app.post(
     "/consultations/:id/extract",
     { config: { rateLimit: { max: 12, timeWindow: "1 minute" } } },
@@ -385,30 +423,35 @@ export async function createApp(options: AppOptions) {
         { revision } = z
           .object({ revision: z.number().int().positive() })
           .parse(req.body),
-        draft = await service.draft(ctx, id);
-      if (draft.revision !== revision)
+        current = await service.draft(ctx, id);
+      if (current.revision !== revision)
         throw new DomainError("Record changed. Save and try again.", 409);
-      if (draft.amendsVisitId)
+      if (current.amendsVisitId)
         throw new DomainError(
           "An amendment starts from the approved record. Edit the fields directly.",
           409,
         );
       if (
-        draft.medications.length > 0 ||
-        Object.values(draft.fields).some((f) => f.origin === "doctor")
+        current.medications.length > 0 ||
+        Object.values(current.fields).some((f) => f.origin === "doctor")
       )
         throw new DomainError(
           "This draft contains doctor edits. Keep your edits or start a new draft; regeneration will not overwrite them.",
           409,
         );
-      const segments = draft.transcript.filter((s) => s.final && s.text.trim());
-      if (!segments.length)
+      if (!current.transcript.some((s) => s.final && s.text.trim()))
         throw new DomainError("Capture or enter a transcript first");
-      if (!extractionReady && draft.sourceMode !== "sample")
+      if (!extractionReady && current.sourceMode !== "sample")
         throw new DomainError(
           "AI extraction is not configured. You can still fill the form manually.",
           503,
         );
+      // Hands-free text arrives as one block. Split it into turns with
+      // suggested speakers first; the doctor sees and can correct them.
+      const draft = isRawCapture(current)
+        ? await splitCapture(ctx, current)
+        : current;
+      const segments = draft.transcript.filter((s) => s.final && s.text.trim());
       const note = await (async () =>
         draft.sourceMode === "sample"
           ? extractFixture(segments)
@@ -436,7 +479,7 @@ export async function createApp(options: AppOptions) {
       return service.save(
         ctx,
         id,
-        revision,
+        draft.revision,
         {
           fields: note.fields,
           medications: note.medications,
