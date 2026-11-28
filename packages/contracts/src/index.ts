@@ -34,6 +34,7 @@ export const fieldLabels = {
   history: "Symptom history",
   pastHistory: "Relevant medical history",
   allergies: "Allergies",
+  vitals: "Vitals",
   findings: "Examination findings",
   assessment: "Doctor’s assessment",
   tests: "Tests requested",
@@ -108,6 +109,7 @@ export const noteSchema = z
         history: fieldSchema,
         pastHistory: fieldSchema,
         allergies: fieldSchema,
+        vitals: fieldSchema,
         findings: fieldSchema,
         assessment: fieldSchema,
         tests: fieldSchema,
@@ -583,4 +585,26 @@ export function describeBlockers(
 }
 export * from "./allergies";
 export * from "./continuity";
+export * from "./vitals";
+
+/**
+ * Records saved before a field existed lack it. Fill missing fields with
+ * blanks when reading, so older drafts and visits keep working.
+ */
+export function upgradeState(state: ClinicState): ClinicState {
+  const fill = <T extends { fields: Note["fields"] }>(r: T): T =>
+    fieldKeys.every((k) => r.fields[k])
+      ? r
+      : {
+          ...r,
+          fields: Object.fromEntries(
+            fieldKeys.map((k) => [k, r.fields[k] ?? blankField(k)]),
+          ) as Note["fields"],
+        };
+  return {
+    ...state,
+    drafts: state.drafts.map(fill),
+    visits: state.visits.map(fill),
+  };
+}
 export * from "./prescriptions";

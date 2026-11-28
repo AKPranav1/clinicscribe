@@ -2,7 +2,11 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import type { ClinicState, DoctorContext } from "@clinicscribe/contracts";
+import {
+  upgradeState,
+  type ClinicState,
+  type DoctorContext,
+} from "@clinicscribe/contracts";
 import { seedState } from "../../../packages/contracts/src/fixtures";
 export interface Repository {
   read(ctx: DoctorContext): Promise<ClinicState>;
@@ -19,7 +23,9 @@ export class FileRepository implements Repository {
   }
   async read(_ctx: DoctorContext): Promise<ClinicState> {
     try {
-      return JSON.parse(await readFile(this.path, "utf8")) as ClinicState;
+      return upgradeState(
+        JSON.parse(await readFile(this.path, "utf8")) as ClinicState,
+      );
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT")
         return seedState();
@@ -148,12 +154,12 @@ export class SupabaseRepository implements Repository {
       throw new Error(
         "Clinic storage unavailable. Check membership and migrations.",
       );
-    return {
+    return upgradeState({
       version: clinic.data.records_version,
       patients,
       drafts,
       visits,
-    };
+    });
   }
   async transact<T>(
     ctx: DoctorContext,
