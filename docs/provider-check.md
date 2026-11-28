@@ -30,6 +30,8 @@ Patient handouts (`/visits/:id/handout`, OpenAI only) are written from approved 
 
 Spoken corrections (`/drafts/:id/interpret-correction`, OpenAI only) turn an instruction into one proposed change to one field or medication attribute. Unclear or multi-part instructions are refused; nothing applies until the doctor previews and accepts it.
 
+`EXTRACTION_FALLBACK` names a backup provider. It is offered only after an attempt fails with a provider error, as a **Try backup model** button; the doctor chooses it for that attempt, and the record's model label says "(backup)".
+
 The sample fixture path is separate and cannot process arbitrary transcripts. User-entered values and medication corrections are protected from regeneration.
 
 ## Allergy checks

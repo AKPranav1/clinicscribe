@@ -38,6 +38,7 @@ export function TranscriptPanel({
   seconds,
   level,
   replays,
+  fallback,
 }: {
   draft: Draft;
   onChange: (d: Draft) => void;
@@ -54,6 +55,8 @@ export function TranscriptPanel({
   seconds: number;
   level: number;
   replays: string[];
+  /** Offered after a failed attempt when a backup model is configured. */
+  fallback?: { label: string; onTry: () => void };
 }) {
   const sample = draft.sourceMode === "sample";
   /** Text modes show one box that Wispr Flow (or the doctor) types into. */
@@ -425,6 +428,15 @@ export function TranscriptPanel({
           <FilePenLine size={17} />
           {busy ? "Preparing…" : "Prepare consultation form"}
         </button>
+        {fallback ? (
+          <button
+            className="secondary wide"
+            onClick={fallback.onTry}
+            disabled={busy}
+          >
+            Try backup model ({fallback.label})
+          </button>
+        ) : null}
         <p>Suggested entries remain a draft until you review them.</p>
       </div>
     </section>

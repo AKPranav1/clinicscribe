@@ -61,6 +61,7 @@ export function ConsultationWorkspace({
     [proposed, setProposed] = useState<CorrectionProposal | null>(null),
     [spokenError, setSpokenError] = useState(""),
     [interpreting, setInterpreting] = useState(false),
+    [offerFallback, setOfferFallback] = useState(false),
     [attention, setAttention] = useState({
       fields: [] as string[],
       medications: [] as string[],
@@ -209,12 +210,27 @@ export function ConsultationWorkspace({
       await persist();
       onNotify("Draft saved. Your changes are available when you return.");
     });
-  const generate = () =>
+  const generate = (useFallback = false) =>
     void perform(async () => {
       const saved = await persist();
-      const result = await post<Draft>(`/consultations/${saved.id}/extract`, {
-        revision: saved.revision,
-      });
+      let result: Draft;
+      try {
+        result = await post<Draft>(`/consultations/${saved.id}/extract`, {
+          revision: saved.revision,
+          ...(useFallback ? { useFallback: true } : {}),
+        });
+      } catch (error) {
+        // A provider failure: let the doctor choose the backup model.
+        if (
+          capabilities.fallback &&
+          !useFallback &&
+          error instanceof ApiError &&
+          error.status >= 500
+        )
+          setOfferFallback(true);
+        throw error;
+      }
+      setOfferFallback(false);
       acceptSaved(result);
       if (spoken)
         speakFeedback(
@@ -548,7 +564,15 @@ export function ConsultationWorkspace({
           onRecord={() => void startRecording()}
           onPause={() => void togglePause()}
           onFinish={() => void stopRecording()}
-          onGenerate={generate}
+          onGenerate={() => generate()}
+          fallback={
+            offerFallback && capabilities.fallback
+              ? {
+                  label: capabilities.fallback,
+                  onTry: () => generate(true),
+                }
+              : undefined
+          }
           onCancel={() => {
             abort.current?.abort();
             capture.current?.dispose();
