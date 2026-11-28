@@ -15,6 +15,8 @@ import {
   type FieldKey,
   type Visit,
   type CorrectionProposal,
+  carriedMedications,
+  carryField,
 } from "@clinicscribe/contracts";
 import { api, ApiError, post, socketUrl } from "../../lib/api";
 import { captureAudio, type CaptureSession } from "../../lib/audio/capture";
@@ -507,7 +509,38 @@ export function ConsultationWorkspace({
         />
         Spoken updates after the consultation
       </label>
-      <PreviousVisits visits={visits} />
+      <PreviousVisits
+        visits={visits}
+        currentValues={{
+          pastHistory: draft.fields.pastHistory.value,
+          allergies: draft.fields.allergies.value,
+        }}
+        onCarryField={(field, value) =>
+          change({
+            ...latest.current,
+            fields: carryField(latest.current.fields, field, value),
+            reviewComplete: false,
+          })
+        }
+        onCarryMedications={(visit) => {
+          const known = new Set(
+            latest.current.medications.map((m) => m.name.value?.toLowerCase()),
+          );
+          const added = carriedMedications(visit).filter(
+            (m) => !known.has(m.name.value?.toLowerCase()),
+          );
+          change({
+            ...latest.current,
+            medications: [...latest.current.medications, ...added],
+            reviewComplete: false,
+          });
+          onNotify(
+            added.length
+              ? `Added ${added.length} earlier medicine${added.length > 1 ? "s" : ""} as patient-reported. Check whether the patient still takes them.`
+              : "Those medicines are already listed.",
+          );
+        }}
+      />
       <div className="consultation-grid">
         <TranscriptPanel
           draft={draft}

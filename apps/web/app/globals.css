@@ -2561,3 +2561,22 @@ kbd {
   color: var(--muted);
   font-weight: 600;
 }
+
+.carry-forward {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 10px;
+  padding: 9px 11px;
+  border: 1px dashed var(--line);
+  border-radius: 7px;
+  font-size: 12px;
+}
+.carry-forward .text-button {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  text-align: left;
+}
+.carry-forward small {
+  color: var(--muted);
+}
