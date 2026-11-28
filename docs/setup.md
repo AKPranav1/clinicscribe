@@ -112,6 +112,8 @@ For an eventual hosted deployment, use HTTPS and a persistent server supporting 
 
 - Speech API: https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/realtime-streaming
 - Sarvam credits/pricing: https://docs.sarvam.ai/api/getting-started/pricing
+- OpenAI structured outputs: https://platform.openai.com/docs/guides/structured-outputs
+- OpenAI pricing: https://openai.com/api/pricing
 - Local structured output: https://docs.ollama.com/capabilities/structured-outputs
 - Gemini API pricing and data-use tiers: https://ai.google.dev/gemini-api/docs/pricing
 - Supabase plans: https://supabase.com/pricing

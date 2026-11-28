@@ -104,6 +104,7 @@ Approval requires all populated fields reviewed, all medication entries explicit
 These sources support implementation choices, not guaranteed product performance:
 - Sarvam speech overview: https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/overview
 - Sarvam realtime streaming: https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/realtime-streaming
+- OpenAI structured outputs: https://platform.openai.com/docs/guides/structured-outputs
 - Gemini structured output: https://ai.google.dev/gemini-api/docs/structured-output
 - Supabase RLS: https://supabase.com/docs/guides/database/postgres/row-level-security
 - Next.js App Router: https://nextjs.org/docs/app
