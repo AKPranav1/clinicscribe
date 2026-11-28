@@ -1,0 +1,27 @@
+{
+  "id": "12-spoken-vitals",
+  "description": "The doctor reads vitals aloud during the examination; none are invented for a patient who reports feeling hot.",
+  "language": "en-IN",
+  "noteLanguage": "en-IN",
+  "segments": [
+    {
+      "speakerRole": "patient",
+      "text": "I feel very hot and my head is spinning since morning."
+    },
+    {
+      "speakerRole": "doctor",
+      "text": "BP is 150 by 96, pulse 104, temperature 101 point 4."
+    },
+    {
+      "speakerRole": "doctor",
+      "text": "Oxygen is 97 percent. Let us get a malaria test done."
+    }
+  ],
+  "expected": {
+    "fields": {
+      "vitals": ["150", "96", "104", "101.4", "97"],
+      "tests": ["malaria"],
+      "allergies": null
+    }
+  }
+}
