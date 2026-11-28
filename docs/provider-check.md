@@ -32,6 +32,10 @@ Spoken corrections (`/drafts/:id/interpret-correction`, OpenAI only) turn an ins
 
 The sample fixture path is separate and cannot process arbitrary transcripts. User-entered values and medication corrections are protected from regeneration.
 
+## Allergy checks
+
+`packages/contracts/src/allergies.ts` compares each prescribed or unclear medicine with allergy statements from this visit and earlier approved visits. It uses word lists for nine drug classes (penicillins, cephalosporins, sulfonamides, NSAIDs, macrolides, fluoroquinolones, tetracyclines, paracetamol, opioids) with common Indian brand names, and one cross-reaction (penicillin and cephalosporin). It is not AI and not a drug-interaction database: it only reads Latin-script names, and no warning does not mean a medicine is safe. Warnings never block approval.
+
 ## Known limits
 
 Overlapping speakers, medicine names, negation, accents, and missing audio may be transcribed incorrectly without a warning. Source links establish provenance only. Real-provider tests and clinician review are required before making accuracy claims.
