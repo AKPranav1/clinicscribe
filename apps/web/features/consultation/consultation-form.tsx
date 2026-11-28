@@ -389,6 +389,10 @@ export function ConsultationForm({
           <Mic size={16} />
           Correct a field by voice
         </button>
+        <p className="small muted dictation-hint">
+          Every field accepts Wispr Flow: click into it and speak. Dictated
+          edits count as your own entries.
+        </p>
         <div className="review-checks">
           <label className="checkbox-row">
             <input
