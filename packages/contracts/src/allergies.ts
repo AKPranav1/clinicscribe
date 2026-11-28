@@ -153,7 +153,8 @@ export type AllergyWarning = {
   drugClass?: string;
 };
 
-const words = (text: string): string[] => text.toLowerCase().match(/[a-z][a-z-]*/g) ?? [];
+const words = (text: string): string[] =>
+  text.toLowerCase().match(/[a-z][a-z-]*/g) ?? [];
 const classesOf = (text: string) =>
   classes.filter((c) => words(text).some((w) => c.members.includes(w)));
 /** Statements that record no allergy at all. */
