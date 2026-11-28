@@ -44,6 +44,7 @@ The complete [implementation plan](docs/superpowers/plans/2026-11-27-clinicscrib
 - [ ] Credentialed testing of live microphone transcription (Sarvam) and correction dictation. Live model output is tested with OpenAI only.
 - [x] Hands-free capture with Wispr Flow: one box takes both voices; preparing the form splits it into turns and suggests speakers (spoken labels such as "Doctor:" are honoured). Prescriptions or assessments resting on a suggested speaker are flagged for the doctor.
 - [x] Doctor dictation mode, recorded as the doctor's own words, and spoken corrections ("the dose is 500, not 650") previewed before they apply.
+- [x] One public port: the browser calls `/api` and Next.js forwards it, so hosts expose only port 3000. Per-visitor rate limits behind proxies (`TRUST_PROXY`) and an optional demo reset (`DEMO_RESET_HOURS`). See [deploying on one port](docs/setup.md#deploying-on-one-port).
 - [ ] Execute the Supabase migrations (001 and 002) with RLS tests, and the Docker image, in a configured environment. Files and setup instructions are supplied.
 
 ## Free-first, with hosted options
@@ -60,7 +61,7 @@ See [setup and provider instructions](docs/setup.md), [demo walkthrough](docs/de
 
 ## Verification
 
-Latest local checks: **75 unit/API tests and 9 browser tests passed**, alongside lint, TypeScript, and the production build. Browser coverage includes save/reload, review gates, failed saves, draft reopening, unsaved-change protection, keyboard review, amendments, autosave, and 390/768/1440-pixel layouts.
+Latest local checks: **78 unit/API tests and 9 browser tests passed**, alongside lint, TypeScript, and the production build. Browser coverage includes save/reload, review gates, failed saves, draft reopening, unsaved-change protection, keyboard review, amendments, autosave, and 390/768/1440-pixel layouts.
 
 Run `npm run eval -- --provider fixture|openai|gemini|ollama` to score extraction on the synthetic cases in `eval/cases/` (see [evaluation limits](docs/evaluation.md)).
 

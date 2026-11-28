@@ -104,9 +104,22 @@ The Windows browser tests use installed Google Chrome. On Linux run `npx playwri
 
 Development output is `.next`; production output is `.next-production`, so production builds do not overwrite a running development preview. Run `npm start` after building.
 
-If Docker is available, `docker compose up --build` exposes the app on local ports 3000 and 4000 and retains demo records in a named volume. On Docker Desktop, the local Ollama service uses `host.docker.internal`; Linux needs an equivalent host-network route. Docker packaging is supplied but has not been executed here.
+If Docker is available, `docker compose up --build` serves the app on local port 3000 and retains demo records in a named volume. The API listens only inside the container. On Docker Desktop, the local Ollama service uses `host.docker.internal`; Linux needs an equivalent host-network route. Docker packaging is supplied but has not been executed here.
 
-For an eventual hosted deployment, use HTTPS and a persistent server supporting WebSocket upgrades. Keep the API under the same site as the frontend so session cookies work. A reverse proxy can forward `/api/*` to port 4000 (stripping `/api`) and other requests to port 3000. Set `NEXT_PUBLIC_API_URL` to the public API address at build time, and `WEB_ORIGIN` to the exact frontend origin. Do not place the speech proxy in a short-lived serverless function.
+## Deploying on one port
+
+With `NEXT_PUBLIC_API_URL` empty (the default), the browser calls `/api/*` on the page's own origin and Next.js forwards it to the API on `127.0.0.1:4000`. A host only needs to expose port 3000 (or the `PORT` it assigns), and session cookies stay first-party. The Docker image is built this way.
+
+Set these on the host:
+
+| Variable | Value |
+| --- | --- |
+| `WEB_ORIGIN` | The exact public origin, for example `https://clinicscribe.example.com`. Writes from any other origin are refused. |
+| `TRUST_PROXY` | Proxies in front of the API: `1` for Next.js alone, `2` behind a platform load balancer (Render, Railway, Fly, Cloud Run). Rate limits then apply per visitor, not to everyone at once. |
+| `DEMO_RESET_HOURS` | For a public demo, for example `6`: the fictional starting records are restored at start-up and every 6 hours, so visitors do not see each other's entries. |
+| `EXTRACTION_PROVIDER`, `OPENAI_API_KEY`, `OPENAI_MODEL` | As secrets. Set a monthly spending limit in your OpenAI account first; anyone with the link can use it. |
+
+Use HTTPS so the session cookie is marked `Secure`. The `/api` forwarding does not carry WebSockets, so live Sarvam speech needs the API reachable directly: set `NEXT_PUBLIC_API_URL` to its public address at build time and keep it on the same site as the frontend. Hands-free capture with Wispr Flow needs no WebSocket. Do not run the API in a short-lived serverless function.
 
 ## Provider references
 
