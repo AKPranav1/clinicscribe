@@ -1,12 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Mic, Save, Info } from "lucide-react";
+import { Save, Info } from "lucide-react";
 import {
   approvalBlockers,
   canApprove,
   describeBlockers,
   confirmationsOf,
-  editField,
   invalidateForTranscriptChange,
   fieldLabels,
   mergeTranscript,
@@ -14,7 +13,6 @@ import {
   type Draft,
   type FieldKey,
   type Visit,
-  type CorrectionProposal,
   carriedMedications,
   carryField,
 } from "@clinicscribe/contracts";
@@ -22,6 +20,7 @@ import { api, ApiError, post, socketUrl } from "../../lib/api";
 import { captureAudio, type CaptureSession } from "../../lib/audio/capture";
 import { Modal } from "../../components/modal";
 import { ConsultationForm } from "./consultation-form";
+import { CorrectionDialog } from "./correction-dialog";
 import { TranscriptPanel } from "./transcript-panel";
 import { PreviousVisits } from "./previous-visits";
 import { speakFeedback } from "../../lib/feedback";
@@ -54,14 +53,6 @@ export function ConsultationWorkspace({
     [replays, setReplays] = useState<string[]>([]);
   const [evidence, setEvidence] = useState<FieldKey | null>(null),
     [correction, setCorrection] = useState(false),
-    [correctField, setCorrectField] = useState<FieldKey>("followUp"),
-    [replacement, setReplacement] = useState(""),
-    [proposal, setProposal] = useState(false),
-    [correctionRecording, setCorrectionRecording] = useState(false),
-    [instruction, setInstruction] = useState(""),
-    [proposed, setProposed] = useState<CorrectionProposal | null>(null),
-    [spokenError, setSpokenError] = useState(""),
-    [interpreting, setInterpreting] = useState(false),
     [offerFallback, setOfferFallback] = useState(false),
     [attention, setAttention] = useState({
       fields: [] as string[],
@@ -73,9 +64,7 @@ export function ConsultationWorkspace({
   const latest = useRef(initial),
     capture = useRef<CaptureSession | null>(null),
     abort = useRef<AbortController | null>(null),
-    urls = useRef<string[]>([]),
-    correctionCapture = useRef<CaptureSession | null>(null),
-    correctionAbort = useRef<AbortController | null>(null);
+    urls = useRef<string[]>([]);
   const [online, setOnline] = useState(
       () => typeof navigator === "undefined" || navigator.onLine,
     ),
@@ -113,8 +102,6 @@ export function ConsultationWorkspace({
     () => () => {
       abort.current?.abort();
       capture.current?.dispose();
-      correctionAbort.current?.abort();
-      correctionCapture.current?.dispose();
       urls.current.forEach((url) => URL.revokeObjectURL(url));
     },
     [],
@@ -403,103 +390,6 @@ export function ConsultationWorkspace({
       setPaused(false);
     }
   };
-  const interpret = async () => {
-    setInterpreting(true);
-    setSpokenError("");
-    setProposed(null);
-    try {
-      const saved = await persist();
-      setProposed(
-        await post<CorrectionProposal>(
-          `/drafts/${saved.id}/interpret-correction`,
-          { revision: saved.revision, instruction },
-        ),
-      );
-    } catch (error) {
-      setSpokenError(
-        error instanceof Error ? error.message : "Could not understand that.",
-      );
-    } finally {
-      setInterpreting(false);
-    }
-  };
-  const applySpoken = (p: CorrectionProposal) => {
-    const d = latest.current;
-    change(
-      p.kind === "field"
-        ? {
-            ...d,
-            fields: {
-              ...d.fields,
-              [p.field]: editField(d.fields[p.field], p.after ?? ""),
-            },
-            reviewComplete: false,
-          }
-        : {
-            ...d,
-            medications: d.medications.map((m) =>
-              m.id === p.medicationId
-                ? {
-                    ...m,
-                    [p.medicationField]: editField(
-                      m[p.medicationField],
-                      p.after ?? "",
-                    ),
-                    confirmed: false,
-                  }
-                : m,
-            ),
-            reviewComplete: false,
-          },
-    );
-    setCorrection(false);
-    setProposed(null);
-    setInstruction("");
-    onNotify(
-      "Correction applied to the draft. Save and confirm the updated field.",
-    );
-  };
-  const spokenTarget = (p: CorrectionProposal) =>
-    p.kind === "field"
-      ? fieldLabels[p.field]
-      : `Medication ${draft.medications.findIndex((m) => m.id === p.medicationId) + 1} · ${p.medicationField}`;
-  const recordCorrection = async () => {
-    correctionAbort.current = new AbortController();
-    setCorrectionRecording(true);
-    setProposal(false);
-    let text = "";
-    try {
-      const { ticket } = await post<{ ticket: string }>(
-        `/consultations/${draft.id}/ticket`,
-        { purpose: "correction" },
-      );
-      correctionCapture.current = await captureAudio(
-        socketUrl(
-          `/consultations/${draft.id}/stream?ticket=${encodeURIComponent(ticket)}`,
-        ),
-        {
-          onSegment: (s) => {
-            if (s.final) {
-              text += `${text ? " " : ""}${s.text}`;
-              setReplacement(text);
-            }
-          },
-          onGap: (m) => onNotify(m, true),
-          onLevel: () => {},
-          onReplay: () => {},
-        },
-        correctionAbort.current.signal,
-      );
-    } catch (error) {
-      setCorrectionRecording(false);
-      onNotify(
-        error instanceof Error
-          ? error.message
-          : "Correction microphone unavailable",
-        true,
-      );
-    }
-  };
   return (
     <>
       {draft.amendsVisitId ? (
@@ -649,10 +539,7 @@ export function ConsultationWorkspace({
           onSave={save}
           onSubmit={submit}
           onEvidence={setEvidence}
-          onCorrection={() => {
-            setCorrection(true);
-            setProposal(false);
-          }}
+          onCorrection={() => setCorrection(true)}
           busy={busy || connecting}
           recording={recording}
           attention={attention}
@@ -683,176 +570,15 @@ export function ConsultationWorkspace({
         </Modal>
       ) : null}
       {correction ? (
-        <Modal
-          title="Correct a field by voice"
-          onClose={() => {
-            correctionAbort.current?.abort();
-            correctionCapture.current?.dispose();
-            setCorrectionRecording(false);
-            setCorrection(false);
-          }}
-        >
-          {capabilities.corrections ? (
-            <div className="spoken-correction">
-              <label>
-                Say what to change
-                <textarea
-                  rows={3}
-                  dir="auto"
-                  autoFocus
-                  value={instruction}
-                  onChange={(e) => {
-                    setInstruction(e.target.value);
-                    setProposed(null);
-                    setSpokenError("");
-                  }}
-                  placeholder="Dictate with Wispr Flow, for example: “Follow-up in ten days, not seven” or “Paracetamol dose is 500 mg”."
-                />
-              </label>
-              {spokenError ? (
-                <p className="field-error" role="alert">
-                  {spokenError}
-                </p>
-              ) : null}
-              {proposed ? (
-                <div className="correction-preview">
-                  <small>{spokenTarget(proposed)} · current</small>
-                  <p>{proposed.before ?? "Not mentioned"}</p>
-                  <small>Proposed</small>
-                  <p>{proposed.after ?? "Cleared"}</p>
-                  {proposed.note ? <small>{proposed.note}</small> : null}
-                </div>
-              ) : null}
-              <div className="modal-actions">
-                {proposed ? (
-                  <button
-                    className="primary"
-                    onClick={() => applySpoken(proposed)}
-                  >
-                    <CheckCircle2 size={16} />
-                    Apply correction
-                  </button>
-                ) : (
-                  <button
-                    className="primary"
-                    disabled={instruction.trim().length < 3 || interpreting}
-                    onClick={() => void interpret()}
-                  >
-                    {interpreting ? "Understanding…" : "Preview change"}
-                  </button>
-                )}
-              </div>
-              <p className="small muted">Or replace a field directly below.</p>
-            </div>
-          ) : null}
-          <p className="muted">
-            Choose a field, then speak or enter its replacement text. You’ll
-            preview the change before applying it.
-          </p>
-          <label>
-            Field
-            <select
-              value={correctField}
-              onChange={(e) => {
-                setCorrectField(e.target.value as FieldKey);
-                setProposal(false);
-              }}
-            >
-              {Object.entries(fieldLabels).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Replacement text
-            <textarea
-              rows={4}
-              value={replacement}
-              onChange={(e) => {
-                setReplacement(e.target.value);
-                setProposal(false);
-              }}
-              placeholder="Dictate the new field value here, including through Wispr Flow."
-            />
-          </label>
-          <div className="correction-actions">
-            {correctionRecording ? (
-              <button
-                className="secondary"
-                onClick={() =>
-                  void correctionCapture.current
-                    ?.finish()
-                    .then(() => setCorrectionRecording(false))
-                }
-              >
-                Finish correction
-              </button>
-            ) : (
-              <button
-                className="secondary"
-                disabled={!capabilities.speech}
-                onClick={() => void recordCorrection()}
-              >
-                <Mic size={16} />
-                Record replacement
-              </button>
-            )}
-            <span className="small muted">
-              {capabilities.speech
-                ? "Speak only the replacement value."
-                : "Microphone transcription needs a configured speech service. Wispr Flow can dictate into the text box."}
-            </span>
-          </div>
-          {proposal ? (
-            <div className="correction-preview">
-              <small>Current value</small>
-              <p>{draft.fields[correctField].value ?? "Not mentioned"}</p>
-              <small>Proposed replacement</small>
-              <p>{replacement}</p>
-            </div>
-          ) : null}
-          <div className="modal-actions">
-            <button className="secondary" onClick={() => setCorrection(false)}>
-              Cancel
-            </button>
-            <button
-              className="primary"
-              disabled={!replacement.trim() || correctionRecording}
-              onClick={() => {
-                if (!proposal) {
-                  setProposal(true);
-                  return;
-                }
-                change({
-                  ...latest.current,
-                  fields: {
-                    ...latest.current.fields,
-                    [correctField]: editField(
-                      latest.current.fields[correctField],
-                      replacement,
-                    ),
-                  },
-                  reviewComplete: false,
-                });
-                setCorrection(false);
-                onNotify(
-                  "Correction applied to the draft. Save and confirm the updated field.",
-                );
-              }}
-            >
-              {proposal ? (
-                <>
-                  <CheckCircle2 size={16} />
-                  Apply correction
-                </>
-              ) : (
-                "Preview correction"
-              )}
-            </button>
-          </div>
-        </Modal>
+        <CorrectionDialog
+          draft={draft}
+          latest={() => latest.current}
+          change={change}
+          persist={persist}
+          capabilities={capabilities}
+          onNotify={onNotify}
+          onClose={() => setCorrection(false)}
+        />
       ) : null}
     </>
   );

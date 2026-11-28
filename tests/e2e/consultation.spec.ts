@@ -555,3 +555,36 @@ test("records opened visits in the access log", async ({ page }) => {
     "Opened record",
   );
 });
+
+test("replaces a field through the correction dialog with a preview", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Enter demo workspace" }).click();
+  await page
+    .getByRole("button", { name: "Open Lakshmi Rao", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "New consultation", exact: true })
+    .click();
+  await page.getByRole("button", { name: /Sample consultation/ }).click();
+  await page
+    .getByLabel("The patient has agreed to recording and processing.")
+    .check();
+  await page.getByRole("button", { name: "Start sample consultation" }).click();
+  await page.getByRole("button", { name: "Prepare consultation form" }).click();
+  await page.getByRole("button", { name: "Correct a field by voice" }).click();
+  const dialog = page.getByRole("dialog", { name: "Correct a field by voice" });
+  await dialog.getByLabel("Field").selectOption("followUp");
+  await dialog
+    .getByLabel("Replacement text")
+    .fill("Return in ten days for review.");
+  await dialog.getByRole("button", { name: "Preview correction" }).click();
+  await expect(
+    dialog.getByText("Return for review in seven days."),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Apply correction" }).click();
+  await expect(
+    page.getByLabel("Follow-up instructions", { exact: true }),
+  ).toHaveValue("Return in ten days for review.");
+});
