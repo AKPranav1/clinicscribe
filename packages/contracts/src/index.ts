@@ -221,6 +221,16 @@ export type Capabilities = {
   limits: { maxMinutes: number };
   auth: { url: string; anonKey: string } | null;
 };
+/** An approved visit whose record mentions a search term. */
+export type VisitSearchHit = {
+  visitId: string;
+  patientId: string;
+  patientName: string;
+  approvedAt: string;
+  /** Where it matched: a field label or "Medication". */
+  where: string;
+  snippet: string;
+};
 /** A take-home note in the patient's language, written from an approved visit. */
 export type PatientHandout = {
   language: string;

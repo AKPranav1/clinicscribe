@@ -78,3 +78,26 @@ it("restores the fictional starting records when a demo reset is set", async () 
   expect(names).not.toContain("Test Visitor");
   expect(names).toContain("Meera Krishnan");
 });
+
+it("finds approved visits by the words in their record", async () => {
+  const app = await setup(await tempDir());
+  const cookie = String(
+    (await demoLogin(app, "x")).headers["set-cookie"],
+  ).split(";")[0];
+  const search = async (q: string) =>
+    (
+      await app.inject({
+        url: `/search?q=${encodeURIComponent(q)}`,
+        headers: { cookie },
+      })
+    ).json();
+  const hits = await search("SCHEDULED review");
+  expect(hits).toHaveLength(1);
+  expect(hits[0]).toMatchObject({
+    visitId: "visit-demo-1",
+    patientName: "Meera Krishnan",
+    where: "Follow-up instructions",
+  });
+  expect(await search("re")).toEqual([]);
+  expect(await search("nothing like this")).toEqual([]);
+});

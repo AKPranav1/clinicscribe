@@ -357,6 +357,12 @@ export async function createApp(options: AppOptions) {
         .parse(req.body),
     ),
   );
+  app.get("/search", async (req) =>
+    service.searchVisits(
+      await auth(req),
+      z.object({ q: z.string().max(100) }).parse(req.query).q,
+    ),
+  );
   app.get("/patients/:id", async (req) =>
     service.patient(await auth(req), (req.params as { id: string }).id),
   );

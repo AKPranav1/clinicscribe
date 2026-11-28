@@ -5,6 +5,8 @@ import {
   describeBlockers,
   hasBlockers,
   emptyNote,
+  fieldKeys,
+  fieldLabels,
   medicationKeys,
   type ClinicState,
   type DoctorContext,
@@ -14,6 +16,7 @@ import {
   type Patient,
   type StartInput,
   type Visit,
+  type VisitSearchHit,
 } from "@clinicscribe/contracts";
 import type { Repository } from "../repository";
 import { DomainError } from "../errors";
@@ -46,6 +49,60 @@ export class ClinicService {
         p.clinicId === ctx.clinicId &&
         `${p.name} ${p.id}`.toLowerCase().includes(query.toLowerCase()),
     );
+  }
+  /**
+   * Approved visits whose record mentions the term (symptom, finding,
+   * medicine). Superseded originals are skipped in favour of amendments.
+   */
+  async searchVisits(ctx: DoctorContext, query: string) {
+    const term = query.trim().toLowerCase();
+    if (term.length < 3) return [];
+    const state = await this.repository.read(ctx);
+    const visits = state.visits.filter((v) => v.clinicId === ctx.clinicId);
+    const hits: VisitSearchHit[] = [];
+    const snippet = (text: string) => {
+      const at = text.toLowerCase().indexOf(term);
+      const start = Math.max(0, at - 40);
+      return `${start ? "…" : ""}${text.slice(start, at + term.length + 60)}${at + term.length + 60 < text.length ? "…" : ""}`;
+    };
+    for (const v of visits) {
+      if (visits.some((x) => x.amendsVisitId === v.id)) continue;
+      const patient = state.patients.find((p) => p.id === v.patientId);
+      const base = {
+        visitId: v.id,
+        patientId: v.patientId,
+        patientName: patient?.name ?? "Unknown patient",
+        approvedAt: v.approvedAt,
+      };
+      const field = fieldKeys.find((k) =>
+        v.fields[k].value?.toLowerCase().includes(term),
+      );
+      const med = v.medications.find((m) =>
+        m.name.value?.toLowerCase().includes(term),
+      );
+      if (field)
+        hits.push({
+          ...base,
+          where: fieldLabels[field],
+          snippet: snippet(v.fields[field].value!),
+        });
+      else if (med)
+        hits.push({
+          ...base,
+          where: "Medication",
+          snippet: [
+            med.name.value,
+            med.dose.value,
+            med.unit.value,
+            med.frequency.value,
+          ]
+            .filter(Boolean)
+            .join(" "),
+        });
+    }
+    return hits
+      .sort((a, b) => b.approvedAt.localeCompare(a.approvedAt))
+      .slice(0, 20);
   }
   async patient(ctx: DoctorContext, id: string) {
     return findPatient(await this.repository.read(ctx), ctx, id);
