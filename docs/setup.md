@@ -88,7 +88,7 @@ values ('TEST_AUTH_USER_UUID','CLINIC_UUID');
 
 Sessions end after 30 minutes without activity, or 12 hours at most. The server refreshes the Supabase access token shortly before it expires. In clinic mode sessions are kept in memory unless `SESSION_FILE` is set. That file holds Supabase refresh tokens, so keep it on a protected disk.
 
-Migration 002 stores one row per patient, draft and visit (`clinic_patients`, `clinic_drafts`, `clinic_visits`). Each row has its own RLS policy, and drafts are visible only to their author. Writes go through `save_clinic_changes`, which sends only changed rows and checks a clinic-level version (compare-and-swap). Approved visits are insert-only, and each can be amended once. Existing `clinic_records` data is copied across, and the old aggregate is made read-only. Reads still load the whole clinic each request, so the next step is per-query reads. This is still a prototype schema, not a production hospital schema. Supabase setup and RLS must be verified with two independent test accounts before using that mode. The migration has not been executed in this workspace because no project or local Docker runtime was configured.
+Migration 002 stores one row per patient, draft and visit (`clinic_patients`, `clinic_drafts`, `clinic_visits`). Each row has its own RLS policy, and drafts are visible only to their author. Writes go through `save_clinic_changes`, which sends only changed rows and checks a clinic-level version (compare-and-swap). Approved visits are insert-only, and each can be amended once. Existing `clinic_records` data is copied across, and the old aggregate is made read-only. Reads still load the whole clinic each request, so the next step is per-query reads. This is still a prototype schema, not a production hospital schema. Supabase setup and RLS must be verified with two independent test accounts before using that mode. The migration has not been executed because no Supabase project is configured.
 
 ## Build, tests, and packaging
 
@@ -104,7 +104,7 @@ The Windows browser tests use installed Google Chrome. On Linux run `npx playwri
 
 Development output is `.next`; production output is `.next-production`, so production builds do not overwrite a running development preview. Run `npm start` after building.
 
-If Docker is available, `docker compose up --build` serves the app on local port 3000 and retains demo records in a named volume. The API listens only inside the container. On Docker Desktop, the local Ollama service uses `host.docker.internal`; Linux needs an equivalent host-network route. Docker packaging is supplied but has not been executed here.
+If Docker is available, `docker compose up --build` serves the app on local port 3000 and retains demo records in a named volume. The API listens only inside the container. Verified on 29 Nov 2026: `docker build` and `docker run -p 127.0.0.1:3100:3000 -e WEB_ORIGIN=http://127.0.0.1:3100 ...` served the page, demo sign-in and patient list through port 3100 alone, as the `node` user. On Docker Desktop, the local Ollama service uses `host.docker.internal`; Linux needs an equivalent host-network route. 
 
 ## Deploying on one port
 

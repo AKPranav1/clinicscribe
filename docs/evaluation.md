@@ -6,7 +6,7 @@ The working sample flow is covered by automated API and browser tests. Unit test
 
 ## What is not yet established
 
-OpenAI extraction has been run live on the synthetic cases (see below). No live Sarvam, Gemini, Ollama model, or Supabase account has been configured. Adapter boundary tests do not prove real-provider compatibility, language accuracy, latency, or clinical safety. No Docker runtime was available for executing the image or database migration. These checks remain explicit setup gates, not completed results.
+OpenAI extraction has been run live on the synthetic cases (see below). No live Sarvam, Gemini, Ollama model, or Supabase account has been configured. Adapter boundary tests do not prove real-provider compatibility, language accuracy, latency, or clinical safety. The Docker image has been built and run (see setup); the Supabase migrations have not been executed, which remains an explicit setup gate.
 
 The English, Hindi, Tamil, and Kannada sample transcripts are illustrative authored fixtures, not fluent-speaker validation. No language is labelled clinically validated.
 

@@ -56,7 +56,8 @@ The complete [implementation plan](docs/superpowers/plans/2026-11-27-clinicscrib
 - [x] Today panel: drafts waiting for approval (oldest first) and visits approved since local midnight, one click to open.
 - [x] Search by symptom, finding or medicine across approved visits from the patient directory.
 - [x] One public port: the browser calls `/api` and Next.js forwards it, so hosts expose only port 3000. Per-visitor rate limits behind proxies (`TRUST_PROXY`) and an optional demo reset (`DEMO_RESET_HOURS`). See [deploying on one port](docs/setup.md#deploying-on-one-port).
-- [ ] Execute the Supabase migrations (001 and 002) with RLS tests, and the Docker image, in a configured environment. Files and setup instructions are supplied.
+- [x] Docker image built and run (29 Nov 2026): one exposed port serves the page and `/api`, the API port stays inside the container, and the process runs as the unprivileged `node` user.
+- [ ] Execute the Supabase migrations (001 and 002) with RLS tests in a configured Supabase project. Files and setup instructions are supplied.
 
 ## Free-first, with hosted options
 
