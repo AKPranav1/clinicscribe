@@ -214,6 +214,8 @@ export type Capabilities = {
   corrections?: boolean;
   /** Patient handouts can be written. */
   handouts?: boolean;
+  /** Backup extraction provider the doctor may choose after a failure. */
+  fallback?: "gemini" | "ollama" | "openai" | null;
   languages: typeof languages;
   testedLanguages: string[];
   limits: { maxMinutes: number };

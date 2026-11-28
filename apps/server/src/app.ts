@@ -50,6 +50,8 @@ export type AppOptions = {
   supabaseUrl?: string;
   supabaseAnonKey?: string;
   extractionProvider?: "none" | "gemini" | "ollama" | "openai";
+  /** A backup provider the doctor may choose after a failed attempt. */
+  extractionFallback?: "none" | "gemini" | "ollama" | "openai";
   openaiKey?: string;
   openaiModel?: string;
   ollamaUrl?: string;
@@ -81,6 +83,23 @@ export async function createApp(options: AppOptions) {
     (extractionProvider === "gemini" && Boolean(options.geminiKey)) ||
     (extractionProvider === "openai" && Boolean(options.openaiKey));
   const openaiModel = options.openaiModel ?? "gpt-6-luna";
+  type Provider = "gemini" | "ollama" | "openai";
+  const ready = (p: string): p is Provider =>
+    p === "ollama" ||
+    (p === "gemini" && Boolean(options.geminiKey)) ||
+    (p === "openai" && Boolean(options.openaiKey));
+  const fallbackProvider =
+    options.extractionFallback &&
+    options.extractionFallback !== extractionProvider &&
+    ready(options.extractionFallback)
+      ? options.extractionFallback
+      : null;
+  const modelLabel = (p: Provider) =>
+    p === "ollama"
+      ? `ollama:${options.ollamaModel ?? "qwen3:8b"}`
+      : p === "openai"
+        ? `openai:${openaiModel}`
+        : `gemini:${options.geminiModel ?? "gemini-2.5-flash"}`;
   await app.register(cors, {
     origin: options.webOrigin,
     credentials: true,
@@ -238,6 +257,7 @@ export async function createApp(options: AppOptions) {
     mode: options.mode,
     speech: Boolean(options.sarvamKey),
     extraction: extractionReady,
+    fallback: fallbackProvider,
     corrections: Boolean(options.openaiKey),
     handouts: Boolean(options.openaiKey),
     extractionProvider,
@@ -474,10 +494,19 @@ export async function createApp(options: AppOptions) {
     async (req) => {
       const ctx = await auth(req),
         id = (req.params as { id: string }).id,
-        { revision } = z
-          .object({ revision: z.number().int().positive() })
+        { revision, useFallback } = z
+          .object({
+            revision: z.number().int().positive(),
+            // Only after the doctor chooses the backup for this attempt.
+            useFallback: z.boolean().optional(),
+          })
           .parse(req.body),
         current = await service.draft(ctx, id);
+      if (useFallback && !fallbackProvider)
+        throw new DomainError("No backup model is configured", 400);
+      const provider: Provider = useFallback
+        ? fallbackProvider!
+        : (extractionProvider as Provider);
       if (current.revision !== revision)
         throw new DomainError("Record changed. Save and try again.", 409);
       if (current.amendsVisitId)
@@ -509,12 +538,12 @@ export async function createApp(options: AppOptions) {
       const note = await (async () =>
         draft.sourceMode === "sample"
           ? extractFixture(segments)
-          : extractionProvider === "ollama"
+          : provider === "ollama"
             ? await extractWithOllama(segments, draft.noteLanguage, {
                 baseUrl: options.ollamaUrl ?? "http://127.0.0.1:11434",
                 model: options.ollamaModel ?? "qwen3:8b",
               })
-            : extractionProvider === "openai"
+            : provider === "openai"
               ? await extractWithOpenAI(segments, draft.noteLanguage, {
                   key: options.openaiKey!,
                   model: openaiModel,
@@ -543,13 +572,7 @@ export async function createApp(options: AppOptions) {
         true,
         draft.sourceMode === "sample"
           ? "sample-fixture-v1"
-          : `${
-              extractionProvider === "ollama"
-                ? `ollama:${options.ollamaModel ?? "qwen3:8b"}`
-                : extractionProvider === "openai"
-                  ? `openai:${openaiModel}`
-                  : `gemini:${options.geminiModel ?? "gemini-2.5-flash"}`
-            } · prompt ${EXTRACTION_PROMPT_VERSION}${
+          : `${modelLabel(provider)}${useFallback ? " (backup)" : ""} · prompt ${EXTRACTION_PROMPT_VERSION}${
               current !== draft ? " · speakers suggested" : ""
             }`,
       );

@@ -6,6 +6,11 @@ if (!["none", "ollama", "gemini", "openai"].includes(extractionProvider))
   throw new Error(
     "EXTRACTION_PROVIDER must be none, ollama, gemini, or openai",
   );
+const extractionFallback = process.env.EXTRACTION_FALLBACK ?? "none";
+if (!["none", "ollama", "gemini", "openai"].includes(extractionFallback))
+  throw new Error(
+    "EXTRACTION_FALLBACK must be none, ollama, gemini, or openai",
+  );
 const speechProvider = process.env.SPEECH_PROVIDER ?? "none";
 if (!["none", "sarvam"].includes(speechProvider))
   throw new Error("SPEECH_PROVIDER must be none or sarvam");
@@ -46,6 +51,8 @@ const app = await createApp({
   supabaseUrl: process.env.SUPABASE_URL,
   supabaseAnonKey: process.env.SUPABASE_ANON_KEY,
   openaiKey: process.env.OPENAI_API_KEY,
+  extractionFallback: extractionFallback as
+    "none" | "ollama" | "gemini" | "openai",
   openaiModel: process.env.OPENAI_MODEL,
   extractionProvider: extractionProvider as
     "none" | "ollama" | "gemini" | "openai",
