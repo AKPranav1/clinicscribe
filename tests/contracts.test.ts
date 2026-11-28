@@ -5,6 +5,7 @@ import {
   emptyNote,
   mergeTranscript,
   assignSpeakers,
+  isRawCapture,
   editSegmentText,
   SOURCE_EDITED_FLAG,
   type TranscriptSegment,
@@ -135,5 +136,45 @@ describe("clinical data boundaries", () => {
     expect(once.fields.complaint.flags).toContain(SOURCE_EDITED_FLAG);
     expect(once.fields.complaint.review).toBe("pending");
     expect(once.reviewComplete).toBe(false);
+  });
+});
+
+describe("hands-free speaker labels", () => {
+  const seg = (
+    id: string,
+    speakerRole: TranscriptSegment["speakerRole"],
+    speakerSource?: "suggested" | "confirmed",
+  ): TranscriptSegment => ({
+    id,
+    sequence: 0,
+    startMs: 0,
+    endMs: 0,
+    text: "text",
+    languageCode: "en-IN",
+    speakerId: null,
+    speakerRole,
+    final: true,
+    speakerSource,
+  });
+  it("confirms suggested speakers without changing their roles", () => {
+    const out = assignSpeakers(
+      [seg("a", "doctor", "suggested"), seg("b", "unknown")],
+      "confirm-suggested",
+    );
+    expect(out.map((s) => [s.speakerRole, s.speakerSource])).toEqual([
+      ["doctor", "confirmed"],
+      ["unknown", undefined],
+    ]);
+  });
+  it("recognises hands-free text that has not been split yet", () => {
+    const transcript = [seg("raw-d1", "unknown")];
+    expect(isRawCapture({ sourceMode: "conversation", transcript })).toBe(true);
+    expect(isRawCapture({ sourceMode: "manual", transcript })).toBe(false);
+    expect(
+      isRawCapture({
+        sourceMode: "conversation",
+        transcript: [seg("d1-t0", "doctor")],
+      }),
+    ).toBe(false);
   });
 });

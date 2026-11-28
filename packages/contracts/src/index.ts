@@ -67,6 +67,11 @@ export const segmentSchema = z
     speakerId: z.string().nullable(),
     speakerRole: z.enum(["doctor", "patient", "other", "unknown"]),
     final: z.boolean(),
+    /**
+     * "suggested" when software inferred the speaker from the words alone
+     * (hands-free capture). Absent or "confirmed" once a person decided it.
+     */
+    speakerSource: z.enum(["suggested", "confirmed"]).optional(),
     /** Recognised text before the doctor's first edit (audit trail). */
     originalText: z.string().max(15000).optional(),
     editedAt: z.string().max(40).optional(),
@@ -165,7 +170,7 @@ export type Draft = Note & {
   doctorId: string;
   revision: number;
   status: "draft" | "approved";
-  sourceMode: "sample" | "live" | "manual";
+  sourceMode: "sample" | "live" | "manual" | "conversation" | "dictation";
   language: string;
   noteLanguage: string;
   consentId: string;
@@ -306,7 +311,22 @@ export function editSegmentText<
     })),
   };
 }
+export const SPEAKER_SUGGESTED_FLAG =
+  "Speaker identified by AI from the words alone. Confirm the doctor said this.";
+/** Segment id of hands-free text that has not been split into turns yet. */
+export const RAW_CAPTURE_PREFIX = "raw-";
+export function isRawCapture(d: {
+  sourceMode: string;
+  transcript: { id: string }[];
+}): boolean {
+  return (
+    d.sourceMode === "conversation" &&
+    d.transcript.length === 1 &&
+    d.transcript[0].id.startsWith(RAW_CAPTURE_PREFIX)
+  );
+}
 export type SpeakerBulkAction =
+  | "confirm-suggested"
   | "alternate-doctor-first"
   | "alternate-patient-first"
   | "unknown-to-patient"
@@ -314,6 +334,7 @@ export type SpeakerBulkAction =
 /**
  * Labels many final segments at once. Alternation suits a typical two-person
  * consultation; the doctor can still correct individual lines afterwards.
+ * Every label the doctor applies here counts as confirmed.
  */
 export function assignSpeakers(
   transcript: TranscriptSegment[],
@@ -322,21 +343,24 @@ export function assignSpeakers(
   let turn = 0;
   return transcript.map((s) => {
     if (!s.final) return s;
+    const decided = (speakerRole: TranscriptSegment["speakerRole"]) => ({
+      ...s,
+      speakerRole,
+      speakerSource: "confirmed" as const,
+    });
     switch (action) {
+      case "confirm-suggested":
+        return s.speakerSource === "suggested" ? decided(s.speakerRole) : s;
       case "alternate-doctor-first":
       case "alternate-patient-first": {
         const doctorFirst = action === "alternate-doctor-first";
         const role = (turn++ % 2 === 0) === doctorFirst ? "doctor" : "patient";
-        return { ...s, speakerRole: role };
+        return decided(role);
       }
       case "unknown-to-patient":
-        return s.speakerRole === "unknown"
-          ? { ...s, speakerRole: "patient" }
-          : s;
+        return s.speakerRole === "unknown" ? decided("patient") : s;
       case "unknown-to-doctor":
-        return s.speakerRole === "unknown"
-          ? { ...s, speakerRole: "doctor" }
-          : s;
+        return s.speakerRole === "unknown" ? decided("doctor") : s;
     }
   });
 }
