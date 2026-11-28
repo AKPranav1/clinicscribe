@@ -151,6 +151,9 @@ it("splits hands-free text into turns with suggested speakers, then fills the fo
   expect(d.fields.complaint.value).toBe("Fever for two days");
   expect(d.medications[0].category).toBe("doctor-prescribed");
   expect(d.medications[0].name.flags).toContain(SPEAKER_SUGGESTED_FLAG);
+  expect(d.model).toMatch(
+    /^openai:gpt-6-luna · prompt [\d.-]+ · speakers suggested$/,
+  );
 });
 
 it("treats spoken labels as decided and does not flag them", async () => {

@@ -15,6 +15,11 @@ import {
   sampleSegments,
 } from "../../../../packages/contracts/src/fixtures";
 import { DomainError, ProviderError } from "../errors";
+/**
+ * Bump when the extraction instructions change, so every record shows which
+ * instructions prepared it (stored with the model name).
+ */
+export const EXTRACTION_PROMPT_VERSION = "2026-11-29.3";
 export function extractFixture(segments: TranscriptSegment[]): Note {
   const matching = fixtureLanguages.find(
     (lang) => JSON.stringify(sampleSegments(lang)) === JSON.stringify(segments),

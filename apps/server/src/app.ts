@@ -28,7 +28,11 @@ import {
   type SessionStore,
   type StoredSession,
 } from "./sessions";
-import { extractFixture, extractWithGemini } from "./providers/extraction";
+import {
+  EXTRACTION_PROMPT_VERSION,
+  extractFixture,
+  extractWithGemini,
+} from "./providers/extraction";
 import { connectSpeech } from "./providers/speech";
 import { extractWithOllama } from "./providers/ollama";
 import { extractWithOpenAI } from "./providers/openai";
@@ -539,11 +543,15 @@ export async function createApp(options: AppOptions) {
         true,
         draft.sourceMode === "sample"
           ? "sample-fixture-v1"
-          : extractionProvider === "ollama"
-            ? `ollama:${options.ollamaModel ?? "qwen3:8b"}`
-            : extractionProvider === "openai"
-              ? `openai:${openaiModel}`
-              : (options.geminiModel ?? "gemini-2.5-flash"),
+          : `${
+              extractionProvider === "ollama"
+                ? `ollama:${options.ollamaModel ?? "qwen3:8b"}`
+                : extractionProvider === "openai"
+                  ? `openai:${openaiModel}`
+                  : `gemini:${options.geminiModel ?? "gemini-2.5-flash"}`
+            } · prompt ${EXTRACTION_PROMPT_VERSION}${
+              current !== draft ? " · speakers suggested" : ""
+            }`,
       );
     },
   );
