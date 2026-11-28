@@ -38,8 +38,7 @@ import { extractWithOllama } from "./providers/ollama";
 import { extractWithOpenAI } from "./providers/openai";
 import { suggestSpeakers } from "./providers/speakers";
 import { interpretCorrection } from "./providers/corrections";
-import { writeHandout } from "./providers/handout";
-import { visitToFhir } from "./fhir";
+import { registerRecordRoutes } from "./routes/records";
 import { FileAuditLog, SupabaseAuditLog, type AuditLog } from "./audit";
 import { dirname, join } from "node:path";
 
@@ -364,19 +363,6 @@ export async function createApp(options: AppOptions) {
         .parse(req.body),
     ),
   );
-  app.get("/today", async (req) =>
-    service.today(
-      await auth(req),
-      z.object({ since: z.iso.datetime({ offset: true }) }).parse(req.query)
-        .since,
-    ),
-  );
-  app.get("/search", async (req) =>
-    service.searchVisits(
-      await auth(req),
-      z.object({ q: z.string().max(100) }).parse(req.query).q,
-    ),
-  );
   app.get("/patients/:id", async (req) =>
     service.patient(await auth(req), (req.params as { id: string }).id),
   );
@@ -388,31 +374,6 @@ export async function createApp(options: AppOptions) {
       await audit.record(ctx, "view-visit", `patient:${id}`, id);
     return visits;
   });
-  app.get("/patients/:id/export", async (req, reply) => {
-    const ctx = await auth(req),
-      id = (req.params as { id: string }).id,
-      patient = await service.patient(ctx, id),
-      visits = await service.visits(ctx, id);
-    await audit.record(ctx, "export-patient", id, id);
-    reply.header(
-      "Content-Disposition",
-      `attachment; filename="patient-${id.slice(-8)}-records.json"`,
-    );
-    return {
-      exportedAt: new Date().toISOString(),
-      patient,
-      visits,
-      fhir: visits.map((v) => visitToFhir(v, patient)),
-    };
-  });
-  app.get("/audit", async (req) =>
-    audit.list(
-      await auth(req),
-      z
-        .object({ limit: z.coerce.number().int().min(1).max(200).default(50) })
-        .parse(req.query).limit,
-    ),
-  );
   app.get("/patients/:id/drafts", async (req) =>
     service.drafts(await auth(req), (req.params as { id: string }).id),
   );
@@ -428,39 +389,6 @@ export async function createApp(options: AppOptions) {
     await audit.record(ctx, "view-visit", visit.id, visit.patientId);
     return visit;
   });
-  app.get("/visits/:id/fhir", async (req, reply) => {
-    const ctx = await auth(req),
-      visit = await service.visit(ctx, (req.params as { id: string }).id),
-      patient = await service.patient(ctx, visit.patientId);
-    await audit.record(ctx, "export-fhir", visit.id, visit.patientId);
-    reply
-      .header("Content-Type", "application/fhir+json; charset=utf-8")
-      .header(
-        "Content-Disposition",
-        `attachment; filename="visit-${visit.id.slice(0, 8)}.fhir.json"`,
-      );
-    return visitToFhir(visit, patient);
-  });
-  app.post(
-    "/visits/:id/handout",
-    { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
-    async (req) => {
-      const ctx = await auth(req),
-        { language } = z
-          .object({ language: languageSchema })
-          .strict()
-          .parse(req.body),
-        visit = await service.visit(ctx, (req.params as { id: string }).id);
-      if (!openaiConfig)
-        throw new DomainError(
-          "Patient handouts need OpenAI configured. Print the record instead.",
-          503,
-        );
-      const handout = await writeHandout(visit, language, openaiConfig);
-      await audit.record(ctx, "handout", visit.id, visit.patientId);
-      return handout;
-    },
-  );
   app.post("/visits/:id/amend", async (req) => {
     const ctx = await auth(req),
       id = (req.params as { id: string }).id,
@@ -765,5 +693,6 @@ export async function createApp(options: AppOptions) {
       )
       .catch(() => socket.close(1011, "Recording unavailable"));
   });
+  registerRecordRoutes(app, { auth, service, audit, openaiConfig });
   return app;
 }
