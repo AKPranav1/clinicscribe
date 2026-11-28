@@ -17,6 +17,7 @@ import {
   blankField,
   describeAllergyWarning,
   canApprove,
+  closeReviewReasons,
   describeBlockers,
   editField,
   fieldKeys,
@@ -54,6 +55,13 @@ export function ConsultationForm({
   /** Allergies recorded at earlier approved visits. */
   priorAllergies?: string[];
 }) {
+  const reviewReasons = Object.fromEntries(
+    fieldKeys.map((k) => [
+      k,
+      closeReviewReasons(draft.fields[k], draft.transcript),
+    ]),
+  ) as Record<FieldKey, string[]>;
+  const checkFirst = fieldKeys.filter((k) => reviewReasons[k].length);
   const allergyChecks = new Map(
     allergyWarnings(
       [draft.fields.allergies.value ?? "", ...priorAllergies],
@@ -182,6 +190,11 @@ export function ConsultationForm({
           Check each field against the conversation. Nothing is final until you
           approve.
         </p>
+        {checkFirst.length ? (
+          <p className="check-first-summary">
+            Check first: {checkFirst.map((k) => fieldLabels[k]).join(", ")}
+          </p>
+        ) : null}
       </div>
       <fieldset className="clinical-fields" disabled={busy || recording}>
         {fieldKeys.map((key) => {
@@ -192,7 +205,17 @@ export function ConsultationForm({
               key={key}
             >
               <div className="field-heading">
-                <label htmlFor={`field-${key}`}>{fieldLabels[key]}</label>
+                <label htmlFor={`field-${key}`}>
+                  {fieldLabels[key]}
+                  {reviewReasons[key].length ? (
+                    <span
+                      className="check-first"
+                      title={reviewReasons[key].join("; ")}
+                    >
+                      Check first: {reviewReasons[key].join(", ")}
+                    </span>
+                  ) : null}
+                </label>
                 <div>
                   {f.evidence.length ? (
                     <button

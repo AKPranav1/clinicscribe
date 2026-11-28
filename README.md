@@ -49,6 +49,7 @@ The complete [implementation plan](docs/superpowers/plans/2026-11-27-clinicscrib
 - [x] Structured prescriptions: spoken frequencies and durations (including Hindi and Hinglish, such as "din mein do baar", "teen din") are read as Indian notation (1-0-1, BD, TDS, SOS) beside the field, and approved visits print a ℞ table.
 - [x] Continuity between visits: the previous-visits panel offers to carry forward past history, allergies and the last visit's prescriptions (as patient-reported medicines). Nothing is copied automatically; carried values count as the doctor's entries and still need confirming.
 - [x] Vitals field: dictated vitals are recorded in standard notation (BP 150/96 mmHg, temperature 101.4 °F) and implausible numbers (pulse 8, SpO2 198) are flagged as probably misheard. Older records gain the field when read.
+- [x] Check first: generated fields that are flagged, rest on an AI-suggested speaker, quote edited text, or have no source are marked and listed at the top of the form. Records show which model and prompt version drafted them.
 - [x] One public port: the browser calls `/api` and Next.js forwards it, so hosts expose only port 3000. Per-visitor rate limits behind proxies (`TRUST_PROXY`) and an optional demo reset (`DEMO_RESET_HOURS`). See [deploying on one port](docs/setup.md#deploying-on-one-port).
 - [ ] Execute the Supabase migrations (001 and 002) with RLS tests, and the Docker image, in a configured environment. Files and setup instructions are supplied.
 
@@ -66,7 +67,7 @@ See [setup and provider instructions](docs/setup.md), [demo walkthrough](docs/de
 
 ## Verification
 
-Latest local checks: **105 unit/API tests and 11 browser tests passed**, alongside lint, TypeScript, and the production build. Browser coverage includes save/reload, review gates, failed saves, draft reopening, unsaved-change protection, keyboard review, amendments, autosave, and 390/768/1440-pixel layouts.
+Latest local checks: **107 unit/API tests and 11 browser tests passed**, alongside lint, TypeScript, and the production build. Browser coverage includes save/reload, review gates, failed saves, draft reopening, unsaved-change protection, keyboard review, amendments, autosave, and 390/768/1440-pixel layouts.
 
 Run `npm run eval -- --provider fixture|openai|gemini|ollama` to score extraction on the synthetic cases in `eval/cases/` (see [evaluation limits](docs/evaluation.md)).
 

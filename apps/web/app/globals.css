@@ -2580,3 +2580,22 @@ kbd {
 .carry-forward small {
   color: var(--muted);
 }
+
+.check-first {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #fff4dc;
+  border: 1px solid #ecd19a;
+  color: #8a5a00;
+  font-size: 10px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.check-first-summary {
+  margin-top: 6px;
+  color: #8a5a00;
+  font-weight: 600;
+  font-size: 12px;
+}
