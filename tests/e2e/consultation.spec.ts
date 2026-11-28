@@ -5,7 +5,9 @@ test("doctor can autofill, edit, review, submit, and reopen the exact saved reco
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Enter demo workspace" }).click();
-  await page.getByRole("button", { name: /Meera Krishnan/ }).click();
+  await page
+    .getByRole("button", { name: "Open Meera Krishnan", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "New consultation", exact: true })
     .click();
@@ -66,7 +68,9 @@ test("sample label and approval gate remain visible until review is complete", a
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Enter demo workspace" }).click();
-  await page.getByRole("button", { name: /Arjun Desai/ }).click();
+  await page
+    .getByRole("button", { name: "Open Arjun Desai", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "New consultation", exact: true })
     .click();
@@ -88,7 +92,9 @@ test("sample label and approval gate remain visible until review is complete", a
 test("warns before leaving unsaved consultation edits", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Enter demo workspace" }).click();
-  await page.getByRole("button", { name: /Lakshmi Rao/ }).click();
+  await page
+    .getByRole("button", { name: "Open Lakshmi Rao", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "New consultation", exact: true })
     .click();
@@ -119,7 +125,9 @@ test("reopens the current saved draft after viewing a previous visit", async ({
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Enter demo workspace" }).click();
-  await page.getByRole("button", { name: /Meera Krishnan/ }).click();
+  await page
+    .getByRole("button", { name: "Open Meera Krishnan", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "New consultation", exact: true })
     .click();
@@ -194,7 +202,9 @@ test("directory and consultation fit phone, tablet, and desktop widths", async (
       ),
     ).toBe(true);
   }
-  await page.getByRole("button", { name: /Fatima Shaikh/ }).click();
+  await page
+    .getByRole("button", { name: "Open Fatima Shaikh", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "New consultation", exact: true })
     .click();
@@ -220,7 +230,9 @@ test("keyboard review approves an edited field without bouncing, then amends the
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Enter demo workspace" }).click();
-  await page.getByRole("button", { name: /Arjun Desai/ }).click();
+  await page
+    .getByRole("button", { name: "Open Arjun Desai", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "New consultation", exact: true })
     .click();
@@ -292,7 +304,9 @@ test("keyboard review approves an edited field without bouncing, then amends the
 test("autosaves draft edits so they survive a reload", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Enter demo workspace" }).click();
-  await page.getByRole("button", { name: /Fatima Shaikh/ }).click();
+  await page
+    .getByRole("button", { name: "Open Fatima Shaikh", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "New consultation", exact: true })
     .click();
@@ -331,7 +345,9 @@ test("hands-free and dictation modes give Wispr Flow one box to type into", asyn
       "Doctor dictation",
     ],
   ] as const) {
-    await page.getByRole("button", { name: /Arjun/ }).click();
+    await page
+      .getByRole("button", { name: "Open Arjun Desai", exact: true })
+      .click();
     await page
       .getByRole("button", { name: "New consultation", exact: true })
       .click();
@@ -388,7 +404,9 @@ test("writes and shows a patient handout for an approved visit", async ({
   );
   await page.goto("/");
   await page.getByRole("button", { name: "Enter demo workspace" }).click();
-  await page.getByRole("button", { name: /Meera Krishnan/ }).click();
+  await page
+    .getByRole("button", { name: "Open Meera Krishnan", exact: true })
+    .click();
   await page
     .getByRole("button", {
       name: /20 Nov 2026 Follow-up consultation Approved/,
@@ -408,7 +426,9 @@ test("warns when a prescribed medicine matches a recorded allergy", async ({
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Enter demo workspace" }).click();
-  await page.getByRole("button", { name: /Meera Krishnan/ }).click();
+  await page
+    .getByRole("button", { name: "Open Meera Krishnan", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "New consultation", exact: true })
     .click();
@@ -441,5 +461,38 @@ test("finds a visit by what its record says", async ({ page }) => {
   ).toBeVisible();
   await expect(
     page.getByText("Return for the scheduled review."),
+  ).toBeVisible();
+});
+
+test("today lists drafts waiting for approval and opens them", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Enter demo workspace" }).click();
+  await page
+    .getByRole("button", { name: "Open Fatima Shaikh", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "New consultation", exact: true })
+    .click();
+  await page.getByRole("button", { name: /Sample consultation/ }).click();
+  await page
+    .getByLabel("The patient has agreed to recording and processing.")
+    .check();
+  await page.getByRole("button", { name: "Start sample consultation" }).click();
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Draft saved");
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: "Patients" })
+    .click();
+  const waiting = page.getByRole("region", { name: "Today" });
+  await expect(waiting).toContainText("Waiting for your approval");
+  await waiting
+    .getByRole("button", { name: /Fatima Shaikh/ })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Save draft", exact: true }),
   ).toBeVisible();
 });
