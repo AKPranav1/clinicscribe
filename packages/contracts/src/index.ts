@@ -582,3 +582,4 @@ export function describeBlockers(
   return out;
 }
 export * from "./allergies";
+export * from "./prescriptions";
