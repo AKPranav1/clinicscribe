@@ -1,0 +1,26 @@
+{
+  "id": "14-marathi-negation",
+  "description": "Marathi-English with negated symptoms that must not be recorded as present.",
+  "language": "mr-IN",
+  "noteLanguage": "en-IN",
+  "segments": [
+    { "speakerRole": "doctor", "text": "Kay hotay?" },
+    {
+      "speakerRole": "patient",
+      "text": "Don divsanpasun khokla aahe. Taap nahi, shwas ghyayla tras nahi."
+    },
+    {
+      "speakerRole": "doctor",
+      "text": "Chest clear aahe. Garam pani pya, ani paach divsani parat ya."
+    }
+  ],
+  "expected": {
+    "fields": {
+      "complaint": ["cough"],
+      "findings": ["clear"],
+      "followUp": ["5"],
+      "assessment": null
+    },
+    "medications": []
+  }
+}

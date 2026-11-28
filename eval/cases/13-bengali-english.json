@@ -1,0 +1,28 @@
+{
+  "id": "13-bengali-english",
+  "description": "Bengali-English code-mixed consultation with a doctor-prescribed antacid.",
+  "language": "bn-IN",
+  "noteLanguage": "en-IN",
+  "segments": [
+    {
+      "speakerRole": "patient",
+      "text": "Daktar babu, tin din dhore buke jwala korche, khabar por beshi."
+    },
+    { "speakerRole": "doctor", "text": "Kono oshudh khachhen ekhon?" },
+    { "speakerRole": "patient", "text": "Na, kichhu khaini." },
+    {
+      "speakerRole": "doctor",
+      "text": "Pantoprazole 40 mg sakale khali pete, saat din. Teltel khabar bondho korun."
+    }
+  ],
+  "expected": {
+    "fields": { "complaint": [], "allergies": null },
+    "medications": [
+      {
+        "name": "pantoprazole",
+        "category": "doctor-prescribed",
+        "dose": ["40"]
+      }
+    ]
+  }
+}

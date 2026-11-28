@@ -1,0 +1,26 @@
+{
+  "id": "16-dose-changed-midway",
+  "description": "The doctor corrects a dose partway through; only the final dose may be recorded.",
+  "language": "en-IN",
+  "noteLanguage": "en-IN",
+  "segments": [
+    {
+      "speakerRole": "patient",
+      "text": "The headache comes every evening for a month now."
+    },
+    {
+      "speakerRole": "doctor",
+      "text": "I will start propranolol 40 mg twice a day."
+    },
+    {
+      "speakerRole": "doctor",
+      "text": "Actually, let us begin lower, make it 10 mg twice a day for now."
+    }
+  ],
+  "expected": {
+    "fields": { "complaint": ["headache"] },
+    "medications": [
+      { "name": "propranolol", "category": "doctor-prescribed", "dose": ["10"] }
+    ]
+  }
+}

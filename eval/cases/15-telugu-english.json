@@ -1,0 +1,38 @@
+{
+  "id": "15-telugu-english",
+  "description": "Telugu-English with a historical diabetes medicine and a new prescription. 'Wound infected ga undi' is the doctor's judgement, so it belongs in the assessment.",
+  "language": "te-IN",
+  "noteLanguage": "en-IN",
+  "segments": [
+    {
+      "speakerRole": "patient",
+      "text": "Doctor garu, naaku sugar undi, metformin 500 roju rendu sarlu vesukuntunnanu."
+    },
+    {
+      "speakerRole": "patient",
+      "text": "Ippudu kaalu meeda puNDu undi, vaaram rojula nunchi."
+    },
+    {
+      "speakerRole": "doctor",
+      "text": "Wound infected ga undi. Amoxicillin 500 mg roju moodu sarlu, aidu rojulu. Dressing roju cheyinchukondi."
+    }
+  ],
+  "expected": {
+    "fields": {
+      "pastHistory": ["sugar"],
+      "assessment": ["infect"]
+    },
+    "medications": [
+      {
+        "name": "metformin",
+        "category": "historical",
+        "dose": ["500"]
+      },
+      {
+        "name": "amoxicillin",
+        "category": "doctor-prescribed",
+        "dose": ["500"]
+      }
+    ]
+  }
+}
