@@ -51,6 +51,10 @@ export type AppOptions = {
   ollamaModel?: string;
   /** Keep sign-ins across restarts in this file (memory only if unset). */
   sessionFile?: string;
+  /** Proxies in front of the API (see TRUST_PROXY). */
+  trustProxy?: boolean | string | ((address: string, hop: number) => boolean);
+  /** Demo mode: restore the fictional starting records every N hours. */
+  demoResetHours?: number;
 };
 export async function createApp(options: AppOptions) {
   if (
@@ -58,7 +62,11 @@ export async function createApp(options: AppOptions) {
     (!options.supabaseUrl || !options.supabaseAnonKey)
   )
     throw new Error("Clinic mode requires Supabase configuration");
-  const app = Fastify({ logger: false, bodyLimit: 1500000 });
+  const app = Fastify({
+    logger: false,
+    bodyLimit: 1500000,
+    trustProxy: options.trustProxy ?? false,
+  });
   const extractionProvider =
     options.extractionProvider ?? (options.geminiKey ? "gemini" : "none");
   const extractionReady =
@@ -78,6 +86,21 @@ export async function createApp(options: AppOptions) {
       ? new SupabaseRepository(options.supabaseUrl!, options.supabaseAnonKey!)
       : new FileRepository(options.dataFile);
   const service = new ClinicService(repository);
+  if (
+    options.mode === "demo" &&
+    options.demoResetHours &&
+    repository instanceof FileRepository
+  ) {
+    // Shared public demos: everyone starts from the same fictional records.
+    const demo = repository;
+    await demo.reset();
+    const timer = setInterval(
+      () => void demo.reset().catch(() => {}),
+      options.demoResetHours * 3600000,
+    );
+    timer.unref();
+    app.addHook("onClose", async () => clearInterval(timer));
+  }
   const sessions: SessionStore = options.sessionFile
       ? new FileSessionStore(options.sessionFile)
       : new MemorySessionStore(),

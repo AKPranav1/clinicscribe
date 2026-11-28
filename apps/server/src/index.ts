@@ -12,6 +12,24 @@ if (!["none", "sarvam"].includes(speechProvider))
 if (mode !== "demo" && mode !== "clinic")
   throw new Error("APP_MODE must be demo or clinic");
 const dataFile = process.env.DATA_FILE ?? "data/clinicscribe.json";
+/**
+ * TRUST_PROXY: how many proxies sit in front of the API (Next.js counts as
+ * one), so rate limits apply per visitor, not per proxy. "true" trusts all.
+ */
+const trustProxy = (() => {
+  const v = process.env.TRUST_PROXY?.trim();
+  if (!v || v === "false") return false;
+  if (v === "true") return true;
+  if (/^\d+$/.test(v)) {
+    // Trust the nearest N hops; anything further was set by the client.
+    const hops = Number(v);
+    return (_address: string, hop: number) => hop < hops;
+  }
+  return v;
+})();
+const resetHours = Number(process.env.DEMO_RESET_HOURS ?? 0);
+if (!Number.isFinite(resetHours) || resetHours < 0)
+  throw new Error("DEMO_RESET_HOURS must be a positive number of hours");
 const app = await createApp({
   mode,
   dataFile,
@@ -33,9 +51,11 @@ const app = await createApp({
     "none" | "ollama" | "gemini" | "openai",
   ollamaUrl: process.env.OLLAMA_BASE_URL,
   ollamaModel: process.env.OLLAMA_MODEL,
+  trustProxy,
+  demoResetHours: resetHours,
 });
 await app.listen({
-  host: process.env.HOST ?? "127.0.0.1",
+  host: process.env.API_HOST ?? process.env.HOST ?? "127.0.0.1",
   port: Number(process.env.API_PORT ?? 4000),
 });
 console.log(`ClinicScribe API listening (${mode} mode)`);

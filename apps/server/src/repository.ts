@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
@@ -24,6 +24,19 @@ export class FileRepository implements Repository {
       if ((error as NodeJS.ErrnoException).code === "ENOENT")
         return seedState();
       throw error;
+    }
+  }
+  /** Restores the fictional starting records (demo mode only). */
+  async reset(): Promise<void> {
+    const previous = locks.get(this.path) ?? Promise.resolve();
+    const work = previous
+      .catch(() => {})
+      .then(() => rm(this.path, { force: true }));
+    locks.set(this.path, work);
+    try {
+      await work;
+    } finally {
+      if (locks.get(this.path) === work) locks.delete(this.path);
     }
   }
   async transact<T>(
