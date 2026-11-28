@@ -1551,6 +1551,7 @@ kbd {
 }
 .mode-options {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 9px;
   margin: 22px 0;
 }
@@ -2431,4 +2432,14 @@ kbd {
   .approved-medication {
     break-inside: avoid;
   }
+}
+
+.speaker-suggested {
+  font-size: 10px;
+  font-weight: 600;
+  color: #8a5a00;
+  background: #fff4dc;
+  border: 1px solid #ecd19a;
+  border-radius: 999px;
+  padding: 1px 7px;
 }

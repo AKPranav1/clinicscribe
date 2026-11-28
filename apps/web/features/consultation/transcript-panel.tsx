@@ -15,6 +15,8 @@ import {
   assignSpeakers,
   editSegmentText,
   invalidateForTranscriptChange,
+  isRawCapture,
+  RAW_CAPTURE_PREFIX,
   type SpeakerBulkAction,
   type Draft,
   type TranscriptSegment,
@@ -54,6 +56,16 @@ export function TranscriptPanel({
   replays: string[];
 }) {
   const sample = draft.sourceMode === "sample";
+  /** Text modes show one box that Wispr Flow (or the doctor) types into. */
+  const textEntry =
+    draft.sourceMode === "manual" ||
+    draft.sourceMode === "dictation" ||
+    (draft.sourceMode === "conversation" &&
+      (!draft.transcript.length || isRawCapture(draft)));
+  const handsFree = draft.sourceMode === "conversation";
+  const suggested = draft.transcript.some(
+    (s) => s.speakerSource === "suggested",
+  );
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(
     null,
   );
@@ -65,9 +77,13 @@ export function TranscriptPanel({
         ? "Listening to consultation"
         : sample
           ? "Sample consultation"
-          : draft.transcript.length
-            ? "Transcript ready"
-            : "Ready to capture";
+          : handsFree && textEntry
+            ? "Hands-free capture"
+            : draft.sourceMode === "dictation"
+              ? "Doctor dictation"
+              : draft.transcript.length
+                ? "Transcript ready"
+                : "Ready to capture";
   return (
     <section className="transcript-panel">
       <header className="panel-heading">
@@ -91,11 +107,15 @@ export function TranscriptPanel({
             <small>
               {sample
                 ? "Prewritten example · not live transcription"
-                : recording && paused
-                  ? "No audio is captured while paused. Resume to continue."
-                  : recording
-                    ? "Speak naturally. The microphone is active."
-                    : "Audio stays temporary. You control the record."}
+                : handsFree && textEntry
+                  ? "Turn on Wispr Flow hands-free mode and talk normally. Speakers are identified when you prepare the form."
+                  : draft.sourceMode === "dictation"
+                    ? "Dictate your summary with Wispr Flow. It is recorded as your own words."
+                    : recording && paused
+                      ? "No audio is captured while paused. Resume to continue."
+                      : recording
+                        ? "Speak naturally. The microphone is active."
+                        : "Audio stays temporary. You control the record."}
             </small>
           </div>
           <span className="recording-time">
@@ -153,24 +173,41 @@ export function TranscriptPanel({
           Fictional conversation. The sample form uses prepared example data.
         </div>
       ) : null}
-      {draft.sourceMode === "manual" ? (
+      {textEntry ? (
         <div className="manual-transcript">
-          <label htmlFor="manual-transcript">Consultation transcript</label>
+          <label htmlFor="manual-transcript">
+            {handsFree
+              ? "Conversation (both voices)"
+              : draft.sourceMode === "dictation"
+                ? "Your dictated note"
+                : "Consultation transcript"}
+          </label>
           <textarea
             id="manual-transcript"
+            dir="auto"
             rows={12}
-            placeholder="Paste the consultation transcript, or use Wispr Flow to dictate here."
+            autoFocus={handsFree || draft.sourceMode === "dictation"}
+            placeholder={
+              handsFree
+                ? "Keep this box focused and let Wispr Flow type the conversation. Saying \u201cDoctor:\u201d or \u201cPatient:\u201d before a turn is optional."
+                : draft.sourceMode === "dictation"
+                  ? "For example: Fever and dry cough for two days. No known allergies. Started paracetamol 650 mg three times a day for three days. Review in five days."
+                  : "Paste the consultation transcript, or use Wispr Flow to dictate here."
+            }
             value={draft.transcript.map((s) => s.text).join("\n")}
             onChange={(e) => {
               const segment: TranscriptSegment = {
-                id: `manual-${draft.id}`,
+                id: `${handsFree ? RAW_CAPTURE_PREFIX : `${draft.sourceMode}-`}${draft.id}`,
                 sequence: 0,
                 startMs: 0,
                 endMs: 0,
                 text: e.target.value,
                 languageCode: draft.language,
                 speakerId: null,
-                speakerRole: "unknown",
+                // Dictation is the doctor's own speech.
+                ...(draft.sourceMode === "dictation"
+                  ? { speakerRole: "doctor", speakerSource: "confirmed" }
+                  : { speakerRole: "unknown" }),
                 final: true,
               };
               onChange(
@@ -205,6 +242,11 @@ export function TranscriptPanel({
                 }}
               >
                 <option value="">Choose…</option>
+                {suggested ? (
+                  <option value="confirm-suggested">
+                    Confirm suggested speakers
+                  </option>
+                ) : null}
                 <option value="alternate-doctor-first">
                   Alternate, doctor speaks first
                 </option>
@@ -232,15 +274,27 @@ export function TranscriptPanel({
                       ? "Dr"
                       : s.speakerRole === "patient"
                         ? "Pt"
-                        : "?"}
+                        : s.speakerRole === "other"
+                          ? "Ot"
+                          : "?"}
                   </span>
                   <span className="speaker-name">
                     {s.speakerRole === "unknown"
                       ? "Speaker needs review"
                       : s.speakerRole === "doctor"
                         ? "Doctor"
-                        : "Patient"}
+                        : s.speakerRole === "patient"
+                          ? "Patient"
+                          : "Other"}
                   </span>
+                  {s.speakerSource === "suggested" ? (
+                    <span
+                      className="speaker-suggested"
+                      title="Identified by AI from the words alone"
+                    >
+                      Suggested
+                    </span>
+                  ) : null}
                   <time>
                     {String(Math.floor(s.startMs / 60000)).padStart(2, "0")}:
                     {String(Math.floor(s.startMs / 1000) % 60).padStart(2, "0")}
@@ -314,6 +368,7 @@ export function TranscriptPanel({
                                   ...v,
                                   speakerRole: e.target
                                     .value as TranscriptSegment["speakerRole"],
+                                  speakerSource: "confirmed",
                                 }
                               : v,
                           ),

@@ -1,6 +1,13 @@
 "use client";
 import { useState } from "react";
-import { Mic, FlaskConical, FileText, ShieldCheck } from "lucide-react";
+import {
+  Mic,
+  FlaskConical,
+  FileText,
+  ShieldCheck,
+  Users,
+  NotebookPen,
+} from "lucide-react";
 import {
   languages,
   type Capabilities,
@@ -24,7 +31,11 @@ export function StartDialog({
   busy: boolean;
 }) {
   const [consent, setConsent] = useState(false),
-    [mode, setMode] = useState<StartInput["sourceMode"]>("sample");
+    [mode, setMode] = useState<StartInput["sourceMode"]>(
+      capabilities.extraction ? "conversation" : "sample",
+    );
+  const textMode =
+    mode === "manual" || mode === "conversation" || mode === "dictation";
   const [language, setLanguage] = useState("en-IN"),
     [noteLanguage, setNoteLanguage] = useState("en-IN");
   const sampleAvailable = fixtureLanguages.includes(language);
@@ -34,6 +45,32 @@ export function StartDialog({
         Start a new visit for <strong>{patient.name}</strong>.
       </p>
       <div className="mode-options">
+        <button
+          className={
+            mode === "conversation" ? "mode-option selected" : "mode-option"
+          }
+          onClick={() => setMode("conversation")}
+        >
+          <Users size={20} />
+          <span>
+            <strong>Hands-free conversation</strong>
+            <small>
+              Wispr Flow types both voices; speakers are identified for you
+            </small>
+          </span>
+        </button>
+        <button
+          className={
+            mode === "dictation" ? "mode-option selected" : "mode-option"
+          }
+          onClick={() => setMode("dictation")}
+        >
+          <NotebookPen size={20} />
+          <span>
+            <strong>Dictate your note</strong>
+            <small>Speak your own summary through Wispr Flow</small>
+          </span>
+        </button>
         <button
           className={mode === "sample" ? "mode-option selected" : "mode-option"}
           onClick={() => {
@@ -70,7 +107,7 @@ export function StartDialog({
           <FileText size={20} />
           <span>
             <strong>Paste a transcript</strong>
-            <small>Or dictate text using Wispr Flow</small>
+            <small>From another app or a typed record</small>
           </span>
         </button>
       </div>
@@ -123,7 +160,9 @@ export function StartDialog({
           <p>
             {mode === "sample"
               ? "This sample uses fictional speech and patient details. No microphone is accessed."
-              : "Live audio is processed by the configured speech service; text is sent to the AI service when you prepare the form. Audio replay stays in this browser until submission, discard, or closing the page. Provider retention depends on their policy."}
+              : textMode
+                ? "ClinicScribe records no audio. Wispr Flow turns speech into text under its own privacy policy; the text is sent to the AI service when you prepare the form."
+                : "Live audio is processed by the configured speech service; text is sent to the AI service when you prepare the form. Audio replay stays in this browser until submission, discard, or closing the page. Provider retention depends on their policy."}
           </p>
         </div>
       </div>
@@ -158,7 +197,11 @@ export function StartDialog({
               ? "Start sample consultation"
               : mode === "live"
                 ? "Start recording"
-                : "Open consultation form"}
+                : mode === "conversation"
+                  ? "Start hands-free capture"
+                  : mode === "dictation"
+                    ? "Start dictating"
+                    : "Open consultation form"}
         </button>
       </div>
     </Modal>
