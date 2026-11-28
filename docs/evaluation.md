@@ -41,13 +41,13 @@ Live runs with `gpt-6-luna` on the 11 synthetic cases. Agreement with expected f
 
 | Metric | 11 cases, `gpt-6-luna` | First 8 cases, `gpt-4.1-mini` |
 | --- | --- | --- |
-| Field accuracy | 98% | 84% |
+| Field accuracy | 100% | 84% |
 | Invented values | 0 | 0 |
 | Values without valid evidence | 0 | 0 |
 | Medication recall / context / dose | 100% / 100% / 100% | 100% / 100% / 100% |
-| Unexpected medications | 1 | 1 |
+| Unexpected medications | 0 | 1 |
 
-Remaining misses: case 03 sometimes leaves follow-up empty, and case 08 lists diclofenac, which the patient mentioned.
+The prompts now say to list only medicines that were taken or prescribed (not ones merely suggested or advised against) and to write quantities with digits. The scorer treats number words and digits as equal ("seven days" matches "7 days"). One run of 11 cases; results vary slightly between runs because `gpt-6-luna` uses its default temperature.
 
 ### Speakers (`npm run eval:speakers`)
 

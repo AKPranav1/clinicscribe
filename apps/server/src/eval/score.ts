@@ -52,8 +52,38 @@ export type CaseScore = {
   flags: number;
 };
 
+const numberWords = [
+  "zero",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "eleven",
+  "twelve",
+  "thirteen",
+  "fourteen",
+  "fifteen",
+  "sixteen",
+  "seventeen",
+  "eighteen",
+  "nineteen",
+  "twenty",
+];
+/** "Seven days" and "7 days" match each other. */
+export const normaliseNumbers = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(new RegExp(`\\b(${numberWords.join("|")})\\b`, "g"), (w) =>
+      String(numberWords.indexOf(w)),
+    );
 const includesAll = (value: string, keywords: string[]) =>
-  keywords.every((k) => value.toLowerCase().includes(k.toLowerCase()));
+  keywords.every((k) => normaliseNumbers(value).includes(normaliseNumbers(k)));
 
 export function toSegments(c: EvalCase): TranscriptSegment[] {
   return (c.segments ?? []).map((s, i) => ({

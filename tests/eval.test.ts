@@ -53,3 +53,9 @@ describe("evaluation scoring", () => {
     expect(summary.medicationRecall).toBe(null);
   });
 });
+
+it("treats number words and digits as the same when scoring", async () => {
+  const { normaliseNumbers } = await import("../apps/server/src/eval/score");
+  expect(normaliseNumbers("Review in Seven days")).toBe("review in 7 days");
+  expect(normaliseNumbers("someone")).toBe("someone");
+});
