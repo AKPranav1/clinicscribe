@@ -5,6 +5,7 @@ import {
   FilePenLine,
   FileText,
   History,
+  Languages,
   Printer,
 } from "lucide-react";
 import {
@@ -13,15 +14,17 @@ import {
   medicationKeys,
   languages,
   type Patient,
+  type PatientHandout,
   type Visit,
 } from "@clinicscribe/contracts";
-import { formatDate } from "../../lib/api";
+import { formatDate, post } from "../../lib/api";
 import { Modal } from "../../components/modal";
 export function VisitView({
   visit,
   visits,
   patient,
   busy,
+  handouts,
   onAmend,
   onOpenVisit,
 }: {
@@ -29,11 +32,46 @@ export function VisitView({
   visits: Visit[];
   patient: Patient;
   busy: boolean;
+  handouts: boolean;
   onAmend: (reason: string) => void;
   onOpenVisit: (v: Visit) => void;
 }) {
   const [amending, setAmending] = useState(false),
     [reason, setReason] = useState("");
+  const [handoutLanguage, setHandoutLanguage] = useState(
+      patient.language && patient.language !== "auto"
+        ? patient.language
+        : "en-IN",
+    ),
+    [handout, setHandout] = useState<PatientHandout | null>(null),
+    [handoutBusy, setHandoutBusy] = useState(false),
+    [handoutError, setHandoutError] = useState("");
+  const writeHandout = async () => {
+    setHandoutBusy(true);
+    setHandoutError("");
+    try {
+      setHandout(
+        await post<PatientHandout>(`/visits/${visit.id}/handout`, {
+          language: handoutLanguage,
+        }),
+      );
+    } catch (error) {
+      setHandoutError(
+        error instanceof Error ? error.message : "Could not write the handout",
+      );
+    } finally {
+      setHandoutBusy(false);
+    }
+  };
+  const printHandout = () => {
+    document.body.classList.add("print-handout");
+    window.addEventListener(
+      "afterprint",
+      () => document.body.classList.remove("print-handout"),
+      { once: true },
+    );
+    window.print();
+  };
   const supersededBy = visits.find((v) => v.amendsVisitId === visit.id),
     amends = visit.amendsVisitId
       ? visits.find((v) => v.id === visit.amendsVisitId)
@@ -188,6 +226,99 @@ export function VisitView({
           Print or save as PDF
         </button>
       </div>
+      {handouts && !supersededBy ? (
+        <section className="handout" aria-labelledby="handout-title">
+          <div className="visit-actions handout-controls">
+            <h3 id="handout-title">
+              <Languages size={17} /> Patient handout
+            </h3>
+            <label>
+              Language
+              <select
+                value={handoutLanguage}
+                onChange={(e) => {
+                  setHandoutLanguage(e.target.value);
+                  setHandout(null);
+                }}
+              >
+                {languages
+                  .filter((l) => l[0] !== "auto")
+                  .map((l) => (
+                    <option key={l[0]} value={l[0]}>
+                      {l[1]} / {l[2]}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <button
+              className="secondary"
+              disabled={handoutBusy}
+              onClick={() => void writeHandout()}
+            >
+              {handoutBusy
+                ? "Writing…"
+                : handout
+                  ? "Write again"
+                  : "Write handout"}
+            </button>
+            {handout ? (
+              <button className="primary" onClick={printHandout}>
+                <Printer size={16} />
+                Print handout
+              </button>
+            ) : null}
+          </div>
+          {handoutError ? (
+            <p className="field-error" role="alert">
+              {handoutError}
+            </p>
+          ) : null}
+          {handout ? (
+            <article
+              className="handout-sheet"
+              lang={handout.language}
+              dir="auto"
+            >
+              <header>
+                <strong>{patient.name}</strong>
+                <span>{formatDate(visit.approvedAt)}</span>
+              </header>
+              <p>{handout.summary}</p>
+              {handout.medicines.length ? (
+                <ul className="handout-medicines">
+                  {handout.medicines.map((m, i) => (
+                    <li key={i}>
+                      <strong>
+                        {m.name}
+                        {m.dose ? ` ${m.dose}` : ""}
+                      </strong>
+                      {m.instructions ? <span>{m.instructions}</span> : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {handout.allergies ? <p>⚠ {handout.allergies}</p> : null}
+              {handout.tests ? <p>{handout.tests}</p> : null}
+              {handout.followUp ? (
+                <p>
+                  <strong>{handout.followUp}</strong>
+                </p>
+              ) : null}
+              <footer className="small muted">
+                Written from the record approved by your doctor. Medicine names
+                and doses are copied exactly from it. Ask your doctor if
+                anything is unclear.
+              </footer>
+            </article>
+          ) : (
+            <p className="small muted">
+              A short note in the patient&apos;s language, written only from
+              this approved record. Medicine names and doses are copied from the
+              record, not rewritten. Check it before giving it out.
+            </p>
+          )}
+        </section>
+      ) : null}
       {!supersededBy ? (
         <div className="visit-actions">
           <button

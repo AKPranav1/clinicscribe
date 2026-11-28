@@ -659,6 +659,7 @@ export default function ClinicApp() {
                       visits={visits}
                       patient={patient}
                       busy={busy}
+                      handouts={Boolean(capabilities?.handouts)}
                       onAmend={(reason) => amendVisit(visit, reason)}
                       onOpenVisit={(v) => openVisit(v)}
                     />

@@ -355,3 +355,49 @@ test("hands-free and dictation modes give Wispr Flow one box to type into", asyn
     await page.goto("/");
   }
 });
+
+test("writes and shows a patient handout for an approved visit", async ({
+  page,
+}) => {
+  // The browser tests run without AI; stand in for the API's answers.
+  await page.route("**/capabilities", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), handouts: true },
+    });
+  });
+  await page.route("**/visits/visit-demo-1/handout", (route) =>
+    route.fulfill({
+      json: {
+        language: "hi-IN",
+        summary: "यह आगे की मुलाकात थी।",
+        medicines: [
+          {
+            name: "Paracetamol",
+            dose: "650 mg",
+            instructions: "दिन में तीन बार।",
+          },
+        ],
+        tests: null,
+        followUp: "तय समीक्षा के लिए वापस आएँ।",
+        allergies: null,
+      },
+    }),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "Enter demo workspace" }).click();
+  await page.getByRole("button", { name: /Meera Krishnan/ }).click();
+  await page
+    .getByRole("button", {
+      name: /20 Nov 2026 Follow-up consultation Approved/,
+    })
+    .click();
+  await page.getByRole("combobox", { name: /^Language/ }).selectOption("hi-IN");
+  await page.getByRole("button", { name: "Write handout" }).click();
+  await expect(page.getByText("यह आगे की मुलाकात थी।")).toBeVisible();
+  await expect(page.getByText("Paracetamol 650 mg")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Print handout" }),
+  ).toBeVisible();
+});

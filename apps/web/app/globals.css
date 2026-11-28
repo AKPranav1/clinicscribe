@@ -2453,3 +2453,63 @@ kbd {
   color: #a33a2b;
   font-size: 12px;
 }
+
+.handout {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.handout-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.handout-controls h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 auto 0 0;
+  font-size: 14px;
+}
+.handout-sheet {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 16px 18px;
+  font-size: 15px;
+  line-height: 1.6;
+  background: #fff;
+}
+.handout-sheet header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.handout-medicines {
+  padding-left: 18px;
+}
+.handout-medicines span {
+  display: block;
+}
+.handout .field-error {
+  color: #a33a2b;
+  font-size: 12px;
+}
+@media print {
+  body:not(.print-handout) .handout {
+    display: none !important;
+  }
+  body.print-handout .approved-visit > :not(.handout) {
+    display: none !important;
+  }
+  body.print-handout .handout {
+    border: 0;
+    padding: 0;
+  }
+  body.print-handout .handout-sheet {
+    border: 0;
+    padding: 0;
+    font-size: 16pt;
+  }
+}
