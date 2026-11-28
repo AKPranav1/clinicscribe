@@ -4,7 +4,7 @@ import {
   type Note,
   type TranscriptSegment,
 } from "@clinicscribe/contracts";
-import { validateExtractedNote } from "./extraction";
+import { modelView, validateExtractedNote } from "./extraction";
 import { ProviderError } from "../errors";
 
 const instructions =
@@ -122,7 +122,7 @@ export async function extractWithOpenAI(
     config,
     {
       system: instructions,
-      user: JSON.stringify({ noteLanguage, segments }),
+      user: JSON.stringify({ noteLanguage, segments: modelView(segments) }),
       schemaName: "consultation_note",
       schema: openAiSchema(),
     },

@@ -4,7 +4,7 @@ import {
   type Note,
   type TranscriptSegment,
 } from "@clinicscribe/contracts";
-import { validateExtractedNote } from "./extraction";
+import { modelView, validateExtractedNote } from "./extraction";
 import { ProviderError } from "../errors";
 
 export async function extractWithOllama(
@@ -36,7 +36,10 @@ export async function extractWithOllama(
             },
             {
               role: "user",
-              content: JSON.stringify({ noteLanguage, segments }),
+              content: JSON.stringify({
+                noteLanguage,
+                segments: modelView(segments),
+              }),
             },
           ],
         }),
