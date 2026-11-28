@@ -40,7 +40,7 @@ The complete [implementation plan](docs/superpowers/plans/2026-11-27-clinicscrib
 - [x] Capture: real pause/resume on one speech session, bulk speaker labels, and doctor corrections to recognised text with an audit trail.
 - [x] Extraction: provider errors shown to the doctor, a minimum length for evidence quotes, and partial acceptance that flags unverifiable values instead of discarding the note.
 - [x] Records: linked amendments, print/PDF, normalised Supabase tables (migration 002), and persistent sliding sessions with Supabase token refresh.
-- [x] Evaluation harness (`npm run eval`, `npm run eval:speakers`) with 12 synthetic multilingual cases.
+- [x] Evaluation harness (`npm run eval`, `npm run eval:speakers`) with 16 synthetic multilingual cases; CI runs the live eval with `--strict` when an `OPENAI_API_KEY` secret is set.
 - [ ] Credentialed testing of live microphone transcription (Sarvam) and correction dictation. Live model output is tested with OpenAI only.
 - [x] Hands-free capture with Wispr Flow: one box takes both voices; preparing the form splits it into turns and suggests speakers (spoken labels such as "Doctor:" are honoured). Prescriptions or assessments resting on a suggested speaker are flagged for the doctor.
 - [x] Doctor dictation mode, recorded as the doctor's own words, and spoken corrections ("the dose is 500, not 650") previewed before they apply.

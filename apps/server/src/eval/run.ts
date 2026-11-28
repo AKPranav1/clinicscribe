@@ -2,7 +2,7 @@
  * Runs the synthetic evaluation cases through one extraction provider and
  * writes a JSON and Markdown report.
  *
- *   npm run eval -- --provider fixture|gemini|ollama|openai [--cases dir] [--out dir]
+ *   npm run eval -- --provider fixture|gemini|ollama|openai [--strict] [--cases dir] [--out dir]
  *
  * Gemini needs GEMINI_API_KEY (and optional GEMINI_MODEL); OpenAI needs
  * OPENAI_API_KEY (and optional OPENAI_MODEL); Ollama uses
@@ -28,6 +28,9 @@ import {
 const { values } = parseArgs({
   options: {
     provider: { type: "string", default: "fixture" },
+    // Exit non-zero on safety failures: invented values, values without
+    // valid evidence, or cases that produced no note.
+    strict: { type: "boolean", default: false },
     cases: { type: "string", default: "eval/cases" },
     out: { type: "string", default: "eval/results" },
   },
@@ -159,3 +162,14 @@ await writeFile(
 );
 await writeFile(`${base}.md`, report);
 process.stdout.write(`\n${report}\nWrote ${base}.md and ${base}.json\n`);
+if (
+  values.strict &&
+  (failures.length > 0 ||
+    summary.inventedValues > 0 ||
+    summary.unsupportedValues > 0)
+) {
+  process.stderr.write(
+    "Strict check failed: invented values, unsupported values or failed cases.\n",
+  );
+  process.exitCode = 1;
+}

@@ -20,3 +20,28 @@ jobs:
           name: browser-test-results
           path: test-results/
           retention-days: 7
+  eval:
+    # Live extraction eval on the synthetic cases. Runs only when the
+    # repository has an OPENAI_API_KEY secret; fails on safety metrics.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.OPENAI_API_KEY != ''
+      - uses: actions/setup-node@v4
+        if: env.OPENAI_API_KEY != ''
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+        if: env.OPENAI_API_KEY != ''
+      - run: npm run eval -- --provider openai --strict
+        if: env.OPENAI_API_KEY != ''
+      - uses: actions/upload-artifact@v4
+        if: always() && env.OPENAI_API_KEY != ''
+        with:
+          name: eval-results
+          path: eval/results/
+          retention-days: 30

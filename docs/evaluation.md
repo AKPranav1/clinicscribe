@@ -39,7 +39,9 @@ Live runs with `gpt-6-luna` on the 11 synthetic cases. Agreement with expected f
 
 ### Extraction (`npm run eval -- --provider openai`)
 
-Latest run, 12 cases including spoken vitals (case 12): 100% field accuracy, 0 invented values, 0 unexpected medications. The table below is the 11-case run.
+Latest runs, 16 cases (adding spoken vitals, Bengali-English, Marathi-English with negated symptoms, Telugu-English, and a dose corrected midway): two consecutive runs both scored 100% field accuracy, 100% medication recall, context and dose, 0 invented values and 0 values without evidence; one of the two listed one unexpected medication. The table below is the earlier 11-case run.
+
+`npm run eval -- --provider openai --strict` exits non-zero on the safety metrics only (invented values, values without valid evidence, failed cases). The CI `eval` job runs it when the repository has an `OPENAI_API_KEY` secret and keeps the reports for 30 days.
 
 | Metric | 11 cases, `gpt-6-luna` | First 8 cases, `gpt-4.1-mini` |
 | --- | --- | --- |
