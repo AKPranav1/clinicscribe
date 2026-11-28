@@ -6,7 +6,7 @@ The working sample flow is covered by automated API and browser tests. Unit test
 
 ## What is not yet established
 
-No live Sarvam, Gemini, Ollama model, or Supabase account has been configured. Adapter boundary tests do not prove real-provider compatibility, language accuracy, latency, or clinical safety. No Docker runtime was available for executing the image or database migration. These checks remain explicit setup gates, not completed results.
+OpenAI extraction has been run live on the synthetic cases (see below). No live Sarvam, Gemini, Ollama model, or Supabase account has been configured. Adapter boundary tests do not prove real-provider compatibility, language accuracy, latency, or clinical safety. No Docker runtime was available for executing the image or database migration. These checks remain explicit setup gates, not completed results.
 
 The English, Hindi, Tamil, and Kannada sample transcripts are illustrative authored fixtures, not fluent-speaker validation. No language is labelled clinically validated.
 
@@ -18,7 +18,7 @@ The earlier 30–60 minutes saved per doctor per day remains a hypothesis. Do no
 
 ## Automated extraction harness
 
-`npm run eval -- --provider fixture|gemini|ollama` runs the synthetic cases in
+`npm run eval -- --provider fixture|openai|gemini|ollama` runs the synthetic cases in
 `eval/cases/` through one extraction provider. It writes a Markdown and JSON
 report to `eval/results/`, which git ignores. Each case lists the facts a
 correct note must contain. A field expected as `null` must stay empty because
@@ -32,3 +32,17 @@ medication the patient mentioned but the doctor did not prescribe. Add cases as
 fictional JSON files. Transcripts are sent to the provider you choose. The
 scores measure agreement with these cases only. They do not establish clinical
 accuracy.
+
+## OpenAI results (28 Nov 2026)
+
+Live run on the 8 synthetic cases. Agreement with expected facts only; not clinical accuracy.
+
+| Metric | `gpt-6-luna` | `gpt-4.1-mini` |
+| --- | --- | --- |
+| Field accuracy | 97% | 84% |
+| Invented values | 0 | 0 |
+| Values without valid evidence | 0 | 0 |
+| Medication recall / context / dose | 100% / 100% / 100% | 100% / 100% / 100% |
+| Unexpected medications | 1 | 1 |
+
+Remaining misses with `gpt-6-luna`: case 03 left follow-up empty, and case 08 listed an extra medication (diclofenac).

@@ -12,7 +12,7 @@ All 22 scheduled Indian languages plus English are listed. The current real-time
 
 ## Extraction adapters
 
-Gemini and local Ollama share the same clinical-note schema and evidence validation. Provider-generated origin is forced to AI; nulls remain unknown; doctor review is required. Only the explicitly selected provider is used. A local failure does not activate a hosted fallback.
+OpenAI, Gemini and local Ollama share the same clinical-note schema and evidence validation. Provider-generated origin is forced to AI; nulls remain unknown; doctor review is required. Only the explicitly selected provider is used. A local failure does not activate a hosted fallback.
 
 The sample fixture path is separate and cannot process arbitrary transcripts. User-entered values and medication corrections are protected from regeneration.
 

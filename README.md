@@ -21,7 +21,7 @@ No account, API key, subscription, or Docker is required for the sample workflow
 
 Open a fictional patient, capture a multilingual consultation, generate suggested form entries, edit by keyboard or voice, approve, and reopen the saved visit. Approved visits can be printed or saved as PDF, and corrected through linked amendments that leave the original unchanged.
 
-The stack is Next.js/TypeScript, a persistent Fastify API, and shared validated clinical-data contracts. Records use an atomic local demo file by default. Optional adapters support Supabase, Sarvam, Gemini, and local Ollama.
+The stack is Next.js/TypeScript, a persistent Fastify API, and shared validated clinical-data contracts. Records use an atomic local demo file by default. Optional adapters support Supabase, Sarvam, OpenAI, Gemini, and local Ollama.
 
 The user confirmed that Round 2 builds the idea submitted in Round 1. No API subscriptions or paid infrastructure have been provisioned. Samples are labelled as prepared examples, not live recognition or live AI extraction.
 
@@ -34,6 +34,7 @@ The complete [implementation plan](docs/superpowers/plans/2026-11-27-clinicscrib
 - [x] Evidence-linked sample autofill, editable fields, source review, and correction previews.
 - [x] Draft saving, stale-edit protection, medication review, idempotent approval, and immutable saved visits.
 - [x] Sarvam/Gemini provider adapters, optional local Ollama extraction, and explicit provider selection.
+- [x] OpenAI extraction (`EXTRACTION_PROVIDER=openai`, default model `gpt-6-luna`), verified live on the synthetic evaluation cases.
 - [x] Unit/API tests and browser coverage for the sample workflow, reload, and unsaved edits.
 - [x] Review flow: confirmations survive saving, approval errors name each blocking field, keyboard review (Ctrl+Enter, Alt+N), autosave, and a previous-visits panel with recorded allergies.
 - [x] Capture: real pause/resume on one speech session, bulk speaker labels, and doctor corrections to recognised text with an audit trail.
@@ -47,19 +48,19 @@ The complete [implementation plan](docs/superpowers/plans/2026-11-27-clinicscrib
 
 The default `SPEECH_PROVIDER=none` and `EXTRACTION_PROVIDER=none` make no speech or model API requests. Use prepared samples or enter notes manually. `EXTRACTION_PROVIDER=ollama` enables a local model without hosted API charges once you install a suitable model.
 
-Hosted options remain available: `SPEECH_PROVIDER=sarvam`, `EXTRACTION_PROVIDER=gemini`, and `APP_MODE=clinic` with Supabase. Free allowances vary by provider/account; no billing upgrade is automatic, and failed local extraction never falls back to a hosted service.
+Hosted options remain available: `SPEECH_PROVIDER=sarvam`, `EXTRACTION_PROVIDER=openai` or `gemini`, and `APP_MODE=clinic` with Supabase. Free allowances vary by provider/account; no billing upgrade is automatic, and failed local extraction never falls back to a hosted service.
 
 ## Where to add keys later
 
-Copy [.env.example](.env.example) to a root `.env` beside `package.json`. Add `SARVAM_API_KEY`, `GEMINI_API_KEY`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY` as needed, select the corresponding provider, and restart the server. Never commit `.env` or use a Supabase service-role key.
+Copy [.env.example](.env.example) to a root `.env` beside `package.json`. Add `SARVAM_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY` as needed, select the corresponding provider, and restart the server. Never commit `.env` or use a Supabase service-role key.
 
 See [setup and provider instructions](docs/setup.md), [demo walkthrough](docs/demo-script.md), [provider capabilities](docs/provider-check.md), and [evaluation limits](docs/evaluation.md).
 
 ## Verification
 
-Latest local checks: **58 unit/API tests and 8 browser tests passed**, alongside lint, TypeScript, and the production build. Browser coverage includes save/reload, review gates, failed saves, draft reopening, unsaved-change protection, keyboard review, amendments, autosave, and 390/768/1440-pixel layouts.
+Latest local checks: **63 unit/API tests and 8 browser tests passed**, alongside lint, TypeScript, and the production build. Browser coverage includes save/reload, review gates, failed saves, draft reopening, unsaved-change protection, keyboard review, amendments, autosave, and 390/768/1440-pixel layouts.
 
-Run `npm run eval -- --provider fixture|gemini|ollama` to score extraction on the synthetic cases in `eval/cases/` (see [evaluation limits](docs/evaluation.md)).
+Run `npm run eval -- --provider fixture|openai|gemini|ollama` to score extraction on the synthetic cases in `eval/cases/` (see [evaluation limits](docs/evaluation.md)).
 
 Run `npm test`, `npm run lint`, `npm run typecheck`, `npm run test:e2e`, and `npm run build`. Browser tests use fictional records. Continuous integration runs these checks on pushes.
 
