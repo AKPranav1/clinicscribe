@@ -28,6 +28,7 @@ export default defineConfig({
       DATA_FILE: "test-results/e2e-records.json",
       EXTRACTION_PROVIDER: "none",
       SPEECH_PROVIDER: "none",
+      OPENAI_API_KEY: "",
     },
   },
 });
