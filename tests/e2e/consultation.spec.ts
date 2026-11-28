@@ -430,3 +430,16 @@ test("warns when a prescribed medicine matches a recorded allergy", async ({
     "Allergy recorded",
   );
 });
+
+test("finds a visit by what its record says", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Enter demo workspace" }).click();
+  await page.getByLabel("Search patients").fill("scheduled review");
+  await page.getByRole("button", { name: /Follow-up instructions/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Approved consultation" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Return for the scheduled review."),
+  ).toBeVisible();
+});

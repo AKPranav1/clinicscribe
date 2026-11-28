@@ -516,6 +516,14 @@ export default function ClinicApp() {
             <Directory
               patients={patients}
               onOpen={openPatient}
+              onOpenHit={(hit) =>
+                void run(async () => {
+                  const p = patients.find((x) => x.id === hit.patientId);
+                  if (!p) return;
+                  await refreshPatient(p);
+                  openVisit(await api<Visit>(`/visits/${hit.visitId}`), true);
+                })
+              }
               onAdd={() => setAdd(true)}
               onTrySample={() =>
                 void run(async () => {

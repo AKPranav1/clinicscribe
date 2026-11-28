@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowUpRight,
   Plus,
@@ -9,17 +9,23 @@ import {
   FileCheck2,
   ArrowRight,
 } from "lucide-react";
-import { languages, type Patient } from "@clinicscribe/contracts";
-import { formatDate } from "../../lib/api";
+import {
+  languages,
+  type Patient,
+  type VisitSearchHit,
+} from "@clinicscribe/contracts";
+import { api, formatDate } from "../../lib/api";
 
 export function Directory({
   patients,
   onOpen,
   onAdd,
   onTrySample,
+  onOpenHit,
 }: {
   patients: Patient[];
   onOpen: (patient: Patient) => void;
+  onOpenHit: (hit: VisitSearchHit) => void;
   onAdd: () => void;
   onTrySample: () => void;
 }) {
@@ -27,6 +33,24 @@ export function Directory({
   const filtered = patients.filter((p) =>
     `${p.name} ${p.id}`.toLowerCase().includes(query.toLowerCase()),
   );
+  const [hits, setHits] = useState<VisitSearchHit[]>([]);
+  useEffect(() => {
+    const term = query.trim();
+    if (term.length < 3) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      api<VisitSearchHit[]>(`/search?q=${encodeURIComponent(term)}`, {
+        signal: controller.signal,
+      })
+        .then(setHits)
+        .catch(() => {});
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
+  const visitHits = query.trim().length >= 3 ? hits : [];
   return (
     <div className="directory">
       <div className="page-heading">
@@ -86,7 +110,7 @@ export function Directory({
             <Search size={18} />
             <input
               aria-label="Search patients"
-              placeholder="Search by patient name or ID"
+              placeholder="Search by name, ID, symptom or medicine"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -122,13 +146,31 @@ export function Directory({
                 <ArrowUpRight size={18} />
               </button>
             ))}
-            {!filtered.length ? (
+            {!filtered.length && !visitHits.length ? (
               <div className="empty-inline">
-                No patients match this search. Try another name or add a
-                patient.
+                No patients or visits match this search. Try another name,
+                symptom or medicine, or add a patient.
               </div>
             ) : null}
           </div>
+          {visitHits.length ? (
+            <div className="visit-hits">
+              <h3>In visit records</h3>
+              {visitHits.map((h) => (
+                <button
+                  key={h.visitId}
+                  className="visit-hit"
+                  onClick={() => onOpenHit(h)}
+                >
+                  <strong>{h.patientName}</strong>
+                  <small>
+                    {formatDate(h.approvedAt)} · {h.where}
+                  </small>
+                  <span dir="auto">{h.snippet}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
         </section>
         <aside className="getting-started">
           <span className="feature-icon">
