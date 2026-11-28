@@ -16,7 +16,7 @@ import {
   type Visit,
   type CorrectionProposal,
 } from "@clinicscribe/contracts";
-import { api, ApiError, API_URL, post } from "../../lib/api";
+import { api, ApiError, post, socketUrl } from "../../lib/api";
 import { captureAudio, type CaptureSession } from "../../lib/audio/capture";
 import { Modal } from "../../components/modal";
 import { ConsultationForm } from "./consultation-form";
@@ -276,7 +276,9 @@ export function ConsultationWorkspace({
       const { ticket } = await post<{ ticket: string }>(
         `/consultations/${draft.id}/ticket`,
       );
-      const url = `${API_URL.replace(/^http/, "ws")}/consultations/${draft.id}/stream?ticket=${encodeURIComponent(ticket)}`;
+      const url = socketUrl(
+        `/consultations/${draft.id}/stream?ticket=${encodeURIComponent(ticket)}`,
+      );
       const offset = latest.current.transcript.length,
         session = crypto.randomUUID();
       capture.current = await captureAudio(
@@ -431,7 +433,9 @@ export function ConsultationWorkspace({
         { purpose: "correction" },
       );
       correctionCapture.current = await captureAudio(
-        `${API_URL.replace(/^http/, "ws")}/consultations/${draft.id}/stream?ticket=${ticket}`,
+        socketUrl(
+          `/consultations/${draft.id}/stream?ticket=${encodeURIComponent(ticket)}`,
+        ),
         {
           onSegment: (s) => {
             if (s.final) {

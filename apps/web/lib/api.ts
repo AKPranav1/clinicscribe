@@ -1,5 +1,16 @@
-export const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:4000";
+/**
+ * Where the browser reaches the API. Defaults to "/api" on the same origin,
+ * which Next.js forwards to the API server, so one port serves everything.
+ * Set NEXT_PUBLIC_API_URL to call the API directly instead (needed for live
+ * Sarvam speech, whose WebSocket a Next.js rewrite does not forward).
+ */
+export const API_URL = process.env.NEXT_PUBLIC_API_URL || "/api";
+/** The WebSocket address for an API path, relative or absolute. */
+export function socketUrl(path: string) {
+  const url = new URL(`${API_URL}${path}`, window.location.href);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  return url.toString();
+}
 /** A failed request, carrying any structured details the server attached. */
 export class ApiError extends Error {
   constructor(
