@@ -73,7 +73,7 @@ SUPABASE_ANON_KEY=your_publishable_anon_key
 
 The anon/publishable key is intentionally public; do not use a service-role key. The server authenticates the doctor and accesses records using their user token and database RLS.
 
-1. Apply `supabase/migrations/001_clinic_records.sql`, then `002_normalised_records.sql`, in your project's SQL editor (in that order).
+1. Apply `supabase/migrations/001_clinic_records.sql`, then `002_normalised_records.sql`, then `003_access_log.sql`, in your project's SQL editor (in that order). Without 003, record access fails in clinic mode because every access must be logged.
 2. Create a test doctor through Supabase Auth. Do not use real patient data.
 3. As the project administrator, create a clinic and assign the test user's Auth UUID:
 

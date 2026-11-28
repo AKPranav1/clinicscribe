@@ -536,3 +536,22 @@ test("keeps edits while offline and saves them on reconnect", async ({
     page.getByLabel("Follow-up instructions", { exact: true }),
   ).toHaveValue("Written while the clinic internet was down.");
 });
+
+test("records opened visits in the access log", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Enter demo workspace" }).click();
+  await page
+    .getByRole("button", { name: "Open Meera Krishnan", exact: true })
+    .click();
+  await expect(
+    page.getByRole("link", { name: "Export records" }),
+  ).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: "Service status" })
+    .click();
+  await expect(page.getByRole("heading", { name: "Access log" })).toBeVisible();
+  await expect(page.locator(".access-log li").first()).toContainText(
+    "Opened record",
+  );
+});

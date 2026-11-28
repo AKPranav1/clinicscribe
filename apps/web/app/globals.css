@@ -2681,3 +2681,27 @@ kbd {
   gap: 10px;
   margin: 10px 0;
 }
+
+.access-log {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+  max-height: 220px;
+  overflow: auto;
+  font-size: 12px;
+}
+.access-log li {
+  display: grid;
+  grid-template-columns: 110px 1fr auto;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+}
+.access-log time,
+.access-log small {
+  color: var(--muted);
+}
+.export-records {
+  margin-left: auto;
+  margin-right: 8px;
+}

@@ -51,13 +51,14 @@ The complete [implementation plan](docs/superpowers/plans/2026-11-27-clinicscrib
 - [x] Vitals field: dictated vitals are recorded in standard notation (BP 150/96 mmHg, temperature 101.4 °F) and implausible numbers (pulse 8, SpO2 198) are flagged as probably misheard. Older records gain the field when read.
 - [x] Check first: generated fields that are flagged, rest on an AI-suggested speaker, quote edited text, or have no source are marked and listed at the top of the form. Records show which model and prompt version drafted them.
 - [x] Optional backup model (`EXTRACTION_FALLBACK`): after a failed attempt the doctor can choose **Try backup model**; it is never used automatically and records are labelled "(backup)".
+- [x] Access log and patient export: every opened, approved, amended or exported record is logged append-only (shown in Service status), and **Export records** downloads a patient's approved visits with FHIR bundles. Audio is never stored on the server; transcripts are kept as the evidence behind each value. Clinic mode needs migration 003.
 - [x] Poor connections: draft edits are kept in the tab's session storage (cleared when the tab closes or on sign-out); autosave pauses offline and saves on reconnect, and a reload offers to restore newer edits from the tab.
 - [x] FHIR R4 export of approved visits (document bundle shaped like ABDM's OP consultation record, plain-text content, valid internal references). Not validated against ABDM profiles.
 - [x] Today panel: drafts waiting for approval (oldest first) and visits approved since local midnight, one click to open.
 - [x] Search by symptom, finding or medicine across approved visits from the patient directory.
 - [x] One public port: the browser calls `/api` and Next.js forwards it, so hosts expose only port 3000. Per-visitor rate limits behind proxies (`TRUST_PROXY`) and an optional demo reset (`DEMO_RESET_HOURS`). See [deploying on one port](docs/setup.md#deploying-on-one-port).
 - [x] Docker image built and run (29 Nov 2026): one exposed port serves the page and `/api`, the API port stays inside the container, and the process runs as the unprivileged `node` user.
-- [ ] Execute the Supabase migrations (001 and 002) with RLS tests in a configured Supabase project. Files and setup instructions are supplied.
+- [ ] Execute the Supabase migrations (001, 002 and 003) with RLS tests in a configured Supabase project. Files and setup instructions are supplied.
 
 ## Free-first, with hosted options
 
@@ -73,7 +74,7 @@ See [setup and provider instructions](docs/setup.md), [demo walkthrough](docs/de
 
 ## Verification
 
-Latest local checks: **112 unit/API tests and 14 browser tests passed**, alongside lint, TypeScript, and the production build. Browser coverage includes save/reload, review gates, failed saves, draft reopening, unsaved-change protection, keyboard review, amendments, autosave, and 390/768/1440-pixel layouts.
+Latest local checks: **113 unit/API tests and 15 browser tests passed**, alongside lint, TypeScript, and the production build. Browser coverage includes save/reload, review gates, failed saves, draft reopening, unsaved-change protection, keyboard review, amendments, autosave, and 390/768/1440-pixel layouts.
 
 Run `npm run eval -- --provider fixture|openai|gemini|ollama` to score extraction on the synthetic cases in `eval/cases/` (see [evaluation limits](docs/evaluation.md)).
 

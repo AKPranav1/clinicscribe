@@ -30,8 +30,9 @@ import {
   type StartInput,
   type Visit,
 } from "@clinicscribe/contracts";
-import { api, formatDate, navigateQuery, post } from "../lib/api";
+import { API_URL, api, formatDate, navigateQuery, post } from "../lib/api";
 import { forgetAllLocal } from "../lib/offline";
+import { AccessLog } from "../features/patients/access-log";
 import { Modal } from "./modal";
 import { Directory } from "../features/patients/directory";
 import { StartDialog } from "../features/consultation/start-dialog";
@@ -581,6 +582,14 @@ export default function ClinicApp() {
                       </span>
                     </div>
                   </div>
+                  <a
+                    className="secondary button-link export-records"
+                    href={`${API_URL}/patients/${patient.id}/export`}
+                    download
+                    title="All approved records for this patient, with FHIR bundles. The export is recorded in the access log."
+                  >
+                    Export records
+                  </a>
                   {!draft ? (
                     <button className="primary" onClick={() => setStart(true)}>
                       <Plus size={16} />
@@ -861,6 +870,7 @@ export default function ClinicApp() {
                 <span key={l[0]}>{l[1]}</span>
               ))}
           </div>
+          {session ? <AccessLog /> : null}
         </Modal>
       ) : null}
     </div>
