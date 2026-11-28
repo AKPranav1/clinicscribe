@@ -174,7 +174,15 @@ export function VisitView({
             ? "Fictional sample record"
             : "Consultation record"}
         </span>
-        <span>Visit {visit.id.slice(0, 8)}</span>
+        <span>
+          Visit {visit.id.slice(0, 8)}
+          {visit.model && visit.model !== "manual" ? (
+            <small className="visit-model" title="What prepared the draft">
+              {" "}
+              · Drafted by {visit.model}
+            </small>
+          ) : null}
+        </span>
       </div>
       <dl className="approved-fields">
         {fieldKeys.map((k) => (
