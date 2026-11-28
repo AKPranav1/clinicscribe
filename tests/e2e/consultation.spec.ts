@@ -462,6 +462,13 @@ test("finds a visit by what its record says", async ({ page }) => {
   await expect(
     page.getByText("Return for the scheduled review."),
   ).toBeVisible();
+  const exportLink = page.getByRole("link", { name: "Export FHIR (JSON)" });
+  const href = await exportLink.getAttribute("href");
+  const response = await page.request.get(
+    new URL(href!, page.url()).toString(),
+  );
+  expect(response.ok()).toBe(true);
+  expect((await response.json()).resourceType).toBe("Bundle");
 });
 
 test("today lists drafts waiting for approval and opens them", async ({

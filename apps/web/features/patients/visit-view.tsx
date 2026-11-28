@@ -19,7 +19,7 @@ import {
   type PatientHandout,
   type Visit,
 } from "@clinicscribe/contracts";
-import { formatDate, post } from "../../lib/api";
+import { API_URL, formatDate, post } from "../../lib/api";
 import { Modal } from "../../components/modal";
 export function VisitView({
   visit,
@@ -279,6 +279,15 @@ export function VisitView({
           <Printer size={16} />
           Print or save as PDF
         </button>
+        <a
+          className="secondary button-link"
+          href={`${API_URL}/visits/${visit.id}/fhir`}
+          download
+          title="FHIR R4 document bundle, shaped like ABDM's OP consultation record. Not validated against ABDM profiles."
+        >
+          <FileText size={16} />
+          Export FHIR (JSON)
+        </a>
       </div>
       {handouts && !supersededBy ? (
         <section className="handout" aria-labelledby="handout-title">
