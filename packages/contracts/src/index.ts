@@ -586,6 +586,7 @@ export function describeBlockers(
 export * from "./allergies";
 export * from "./continuity";
 export * from "./vitals";
+export * from "./review";
 
 /**
  * Records saved before a field existed lack it. Fill missing fields with
