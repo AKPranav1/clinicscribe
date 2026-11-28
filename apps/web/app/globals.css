@@ -2705,3 +2705,24 @@ kbd {
   margin-left: auto;
   margin-right: 8px;
 }
+
+.ui-language {
+  display: flex;
+  gap: 4px;
+  margin: 12px 0 0;
+  padding: 0 4px;
+}
+.ui-language button {
+  flex: 1;
+  padding: 5px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 12px;
+}
+.ui-language button.active {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.5);
+}

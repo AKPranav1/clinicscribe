@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { CalendarCheck, FilePenLine } from "lucide-react";
 import type { DaySummary } from "@clinicscribe/contracts";
 import { api } from "../../lib/api";
+import { useT } from "../../lib/i18n";
 
 const time = (iso: string) =>
   new Intl.DateTimeFormat("en-IN", {
@@ -19,6 +20,7 @@ export function Today({
   onOpenVisit: (patientId: string, visitId: string) => void;
 }) {
   const [day, setDay] = useState<DaySummary | null>(null);
+  const t = useT();
   useEffect(() => {
     const midnight = new Date();
     midnight.setHours(0, 0, 0, 0);
@@ -34,11 +36,11 @@ export function Today({
   if (!day || (!day.drafts.length && !day.approved.length)) return null;
   return (
     <section className="today" aria-labelledby="today-title">
-      <h2 id="today-title">Today</h2>
+      <h2 id="today-title">{t("Today")}</h2>
       <div className="today-columns">
         <div>
           <h3>
-            <FilePenLine size={15} /> Waiting for your approval (
+            <FilePenLine size={15} /> {t("Waiting for your approval")} (
             {day.drafts.length})
           </h3>
           {day.drafts.length ? (
@@ -57,12 +59,13 @@ export function Today({
               </button>
             ))
           ) : (
-            <p className="small muted">Nothing waiting.</p>
+            <p className="small muted">{t("Nothing waiting.")}</p>
           )}
         </div>
         <div>
           <h3>
-            <CalendarCheck size={15} /> Approved today ({day.approved.length})
+            <CalendarCheck size={15} /> {t("Approved today")} (
+            {day.approved.length})
           </h3>
           {day.approved.length ? (
             day.approved.slice(0, 6).map((v) => (
@@ -79,7 +82,7 @@ export function Today({
               </button>
             ))
           ) : (
-            <p className="small muted">None yet.</p>
+            <p className="small muted">{t("None yet.")}</p>
           )}
         </div>
       </div>

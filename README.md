@@ -54,6 +54,7 @@ The complete [implementation plan](docs/superpowers/plans/2026-11-27-clinicscrib
 - [x] Access log and patient export: every opened, approved, amended or exported record is logged append-only (shown in Service status), and **Export records** downloads a patient's approved visits with FHIR bundles. Audio is never stored on the server; transcripts are kept as the evidence behind each value. Clinic mode needs migration 003.
 - [x] Poor connections: draft edits are kept in the tab's session storage (cleared when the tab closes or on sign-out); autosave pauses offline and saves on reconnect, and a reload offers to restore newer edits from the tab.
 - [x] FHIR R4 export of approved visits (document bundle shaped like ABDM's OP consultation record, plain-text content, valid internal references). Not validated against ABDM profiles.
+- [x] Hindi interface: an English/हिन्दी switch in the sidebar covers navigation, the directory, Today, starting a consultation, form field labels and the main actions. The choice is remembered; clinical content is never translated.
 - [x] Today panel: drafts waiting for approval (oldest first) and visits approved since local midnight, one click to open.
 - [x] Search by symptom, finding or medicine across approved visits from the patient directory.
 - [x] One public port: the browser calls `/api` and Next.js forwards it, so hosts expose only port 3000. Per-visitor rate limits behind proxies (`TRUST_PROXY`) and an optional demo reset (`DEMO_RESET_HOURS`). See [deploying on one port](docs/setup.md#deploying-on-one-port).
@@ -74,7 +75,7 @@ See [setup and provider instructions](docs/setup.md), [demo walkthrough](docs/de
 
 ## Verification
 
-Latest local checks: **113 unit/API tests and 15 browser tests passed**, alongside lint, TypeScript, and the production build. Browser coverage includes save/reload, review gates, failed saves, draft reopening, unsaved-change protection, keyboard review, amendments, autosave, and 390/768/1440-pixel layouts.
+Latest local checks: **113 unit/API tests and 17 browser tests passed**, alongside lint, TypeScript, and the production build. Browser coverage includes save/reload, review gates, failed saves, draft reopening, unsaved-change protection, keyboard review, amendments, autosave, and 390/768/1440-pixel layouts.
 
 Run `npm run eval -- --provider fixture|openai|gemini|ollama` to score extraction on the synthetic cases in `eval/cases/` (see [evaluation limits](docs/evaluation.md)).
 

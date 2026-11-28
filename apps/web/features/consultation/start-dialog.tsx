@@ -16,6 +16,7 @@ import {
 } from "@clinicscribe/contracts";
 import { fixtureLanguages } from "@clinicscribe/contracts/fixtures";
 import { Modal } from "../../components/modal";
+import { useT } from "../../lib/i18n";
 
 export function StartDialog({
   patient,
@@ -30,6 +31,7 @@ export function StartDialog({
   onStart: (input: StartInput) => void;
   busy: boolean;
 }) {
+  const t = useT();
   const [consent, setConsent] = useState(false),
     [mode, setMode] = useState<StartInput["sourceMode"]>(
       capabilities.extraction ? "conversation" : "sample",
@@ -40,7 +42,7 @@ export function StartDialog({
     [noteLanguage, setNoteLanguage] = useState("en-IN");
   const sampleAvailable = fixtureLanguages.includes(language);
   return (
-    <Modal title="New consultation" onClose={onClose}>
+    <Modal title={t("New consultation")} onClose={onClose}>
       <p className="muted">
         Start a new visit for <strong>{patient.name}</strong>.
       </p>
@@ -53,9 +55,11 @@ export function StartDialog({
         >
           <Users size={20} />
           <span>
-            <strong>Hands-free conversation</strong>
+            <strong>{t("Hands-free conversation")}</strong>
             <small>
-              Wispr Flow types both voices; speakers are identified for you
+              {t(
+                "Wispr Flow types both voices; speakers are identified for you",
+              )}
             </small>
           </span>
         </button>
@@ -67,8 +71,8 @@ export function StartDialog({
         >
           <NotebookPen size={20} />
           <span>
-            <strong>Dictate your note</strong>
-            <small>Speak your own summary through Wispr Flow</small>
+            <strong>{t("Dictate your note")}</strong>
+            <small>{t("Speak your own summary through Wispr Flow")}</small>
           </span>
         </button>
         <button
@@ -81,8 +85,8 @@ export function StartDialog({
         >
           <FlaskConical size={20} />
           <span>
-            <strong>Sample consultation</strong>
-            <small>Explore a fictional conversation</small>
+            <strong>{t("Sample consultation")}</strong>
+            <small>{t("Explore a fictional conversation")}</small>
           </span>
         </button>
         <button
@@ -92,7 +96,7 @@ export function StartDialog({
         >
           <Mic size={20} />
           <span>
-            <strong>Live microphone</strong>
+            <strong>{t("Live microphone")}</strong>
             <small>
               {capabilities.speech
                 ? "Record a consented consultation"
@@ -106,8 +110,8 @@ export function StartDialog({
         >
           <FileText size={20} />
           <span>
-            <strong>Paste a transcript</strong>
-            <small>From another app or a typed record</small>
+            <strong>{t("Paste a transcript")}</strong>
+            <small>{t("From another app or a typed record")}</small>
           </span>
         </button>
       </div>
@@ -176,7 +180,7 @@ export function StartDialog({
       </label>
       <div className="modal-actions">
         <button className="secondary" onClick={onClose} disabled={busy}>
-          Cancel
+          {t("Cancel")}
         </button>
         <button
           className="primary"
@@ -194,14 +198,14 @@ export function StartDialog({
           {busy
             ? "Starting…"
             : mode === "sample"
-              ? "Start sample consultation"
+              ? t("Start sample consultation")
               : mode === "live"
-                ? "Start recording"
+                ? t("Start recording")
                 : mode === "conversation"
-                  ? "Start hands-free capture"
+                  ? t("Start hands-free capture")
                   : mode === "dictation"
-                    ? "Start dictating"
-                    : "Open consultation form"}
+                    ? t("Start dictating")
+                    : t("Open consultation form")}
         </button>
       </div>
     </Modal>

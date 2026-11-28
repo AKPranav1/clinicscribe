@@ -21,6 +21,7 @@ import {
   type Draft,
   type TranscriptSegment,
 } from "@clinicscribe/contracts";
+import { useT } from "../../lib/i18n";
 
 export function TranscriptPanel({
   draft,
@@ -58,6 +59,7 @@ export function TranscriptPanel({
   /** Offered after a failed attempt when a backup model is configured. */
   fallback?: { label: string; onTry: () => void };
 }) {
+  const t = useT();
   const sample = draft.sourceMode === "sample";
   /** Text modes show one box that Wispr Flow (or the doctor) types into. */
   const textEntry =
@@ -426,7 +428,7 @@ export function TranscriptPanel({
           }
         >
           <FilePenLine size={17} />
-          {busy ? "Preparing…" : "Prepare consultation form"}
+          {busy ? t("Preparing…") : t("Prepare consultation form")}
         </button>
         {fallback ? (
           <button

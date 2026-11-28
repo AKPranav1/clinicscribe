@@ -38,8 +38,11 @@ import { Directory } from "../features/patients/directory";
 import { StartDialog } from "../features/consultation/start-dialog";
 import { ConsultationWorkspace } from "../features/consultation/workspace";
 import { VisitView } from "../features/patients/visit-view";
+import { setUiLanguage, useT, useUiLanguage } from "../lib/i18n";
 
 export default function ClinicApp() {
+  const t = useT();
+  const uiLanguage = useUiLanguage();
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null),
     [session, setSession] = useState<DoctorContext | null>(null),
     [loading, setLoading] = useState(true),
@@ -418,7 +421,7 @@ export default function ClinicApp() {
             onClick={goDirectory}
           >
             <Users size={19} />
-            Patients
+            {t("Patients")}
             <ChevronRight size={16} />
           </button>
           <button
@@ -426,15 +429,32 @@ export default function ClinicApp() {
             onClick={() => setSettings(true)}
           >
             <Settings2 size={19} />
-            Service status
+            {t("Service status")}
           </button>
         </nav>
+        <div
+          className="ui-language"
+          role="group"
+          aria-label={t("Interface language")}
+        >
+          {(["en", "hi"] as const).map((l) => (
+            <button
+              key={l}
+              type="button"
+              className={uiLanguage === l ? "active" : ""}
+              aria-pressed={uiLanguage === l}
+              onClick={() => setUiLanguage(l)}
+            >
+              {l === "en" ? "English" : "हिन्दी"}
+            </button>
+          ))}
+        </div>
         <div className="sidebar-note">
           <ShieldCheck size={19} />
           <p>
-            You review every note.
+            {t("You review every note.")}
             <br />
-            You approve every record.
+            {t("You approve every record.")}
           </p>
         </div>
         <div className="doctor-profile">
@@ -484,7 +504,7 @@ export default function ClinicApp() {
               <>
                 <ChevronRight size={14} />
                 <strong>
-                  {draft.amendsVisitId ? "Amendment" : "New consultation"}
+                  {draft.amendsVisitId ? t("Amendment") : t("New consultation")}
                 </strong>
               </>
             ) : null}
@@ -588,12 +608,12 @@ export default function ClinicApp() {
                     download
                     title="All approved records for this patient, with FHIR bundles. The export is recorded in the access log."
                   >
-                    Export records
+                    {t("Export records")}
                   </a>
                   {!draft ? (
                     <button className="primary" onClick={() => setStart(true)}>
                       <Plus size={16} />
-                      New consultation
+                      {t("New consultation")}
                     </button>
                   ) : (
                     <span className="badge">In progress</span>

@@ -588,3 +588,30 @@ test("replaces a field through the correction dialog with a preview", async ({
     page.getByLabel("Follow-up instructions", { exact: true }),
   ).toHaveValue("Return in ten days for review.");
 });
+
+test("switches the interface to Hindi and keeps the choice", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Enter demo workspace" }).click();
+  await page.getByRole("button", { name: "हिन्दी" }).click();
+  await expect(page.getByRole("heading", { name: /मरीज़ सूची/ })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "hi");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: /मरीज़ सूची/ })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Open Meera Krishnan", exact: true })
+    .click();
+  await page.getByRole("button", { name: "नया परामर्श" }).click();
+  await page.getByRole("button", { name: /एक काल्पनिक बातचीत देखें/ }).click();
+  await page
+    .getByLabel("The patient has agreed to recording and processing.")
+    .check();
+  await page.getByRole("button", { name: "नमूना परामर्श शुरू करें" }).click();
+  await expect(page.getByText("मुख्य शिकायत")).toBeVisible();
+  await expect(page.getByRole("button", { name: "ड्राफ़्ट सहेजें" })).toBeVisible();
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(
+    page.getByRole("button", { name: "Save draft", exact: true }),
+  ).toBeVisible();
+});

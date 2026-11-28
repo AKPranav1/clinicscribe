@@ -16,6 +16,7 @@ import {
 } from "@clinicscribe/contracts";
 import { api, formatDate } from "../../lib/api";
 import { Today } from "./today";
+import { useT } from "../../lib/i18n";
 
 export function Directory({
   patients,
@@ -35,6 +36,7 @@ export function Directory({
   onTrySample: () => void;
 }) {
   const [query, setQuery] = useState("");
+  const t = useT();
   const filtered = patients.filter((p) =>
     `${p.name} ${p.id}`.toLowerCase().includes(query.toLowerCase()),
   );
@@ -71,7 +73,7 @@ export function Directory({
           </p>
         </div>
         <button className="primary" onClick={onAdd}>
-          <Plus size={18} /> Add patient
+          <Plus size={18} /> {t("Add patient")}
         </button>
       </div>
       <Today onOpenDraft={onOpenDraft} onOpenVisit={onOpenVisit} />
@@ -108,7 +110,8 @@ export function Directory({
         <section className="patient-table-panel">
           <div className="section-heading">
             <h2>
-              Patient directory <span className="count">{patients.length}</span>
+              {t("Patient directory")}{" "}
+              <span className="count">{patients.length}</span>
             </h2>
             <span className="muted small">Clinical records</span>
           </div>
@@ -116,7 +119,7 @@ export function Directory({
             <Search size={18} />
             <input
               aria-label="Search patients"
-              placeholder="Search by name, ID, symptom or medicine"
+              placeholder={t("Search by name, ID, symptom or medicine")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -161,7 +164,7 @@ export function Directory({
           </div>
           {visitHits.length ? (
             <div className="visit-hits">
-              <h3>In visit records</h3>
+              <h3>{t("In visit records")}</h3>
               {visitHits.map((h) => (
                 <button
                   key={h.visitId}

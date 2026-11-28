@@ -30,6 +30,7 @@ import {
   type FieldKey,
   type Medication,
 } from "@clinicscribe/contracts";
+import { useT } from "../../lib/i18n";
 
 export function ConsultationForm({
   draft,
@@ -55,6 +56,7 @@ export function ConsultationForm({
   /** Allergies recorded at earlier approved visits. */
   priorAllergies?: string[];
 }) {
+  const t = useT();
   const reviewReasons = Object.fromEntries(
     fieldKeys.map((k) => [
       k,
@@ -180,7 +182,7 @@ export function ConsultationForm({
           <span className="panel-icon">
             <FileText size={19} />
           </span>
-          <h2>Consultation form</h2>
+          <h2>{t("Consultation form")}</h2>
         </div>
         <span className="badge amber">Draft</span>
       </header>
@@ -206,7 +208,7 @@ export function ConsultationForm({
             >
               <div className="field-heading">
                 <label htmlFor={`field-${key}`}>
-                  {fieldLabels[key]}
+                  {t(fieldLabels[key])}
                   {reviewReasons[key].length ? (
                     <span
                       className="check-first"
@@ -221,7 +223,7 @@ export function ConsultationForm({
                     <button
                       type="button"
                       className="text-button source-button"
-                      aria-label={`View source for ${fieldLabels[key]}`}
+                      aria-label={`View source for ${t(fieldLabels[key])}`}
                       onClick={() => onEvidence(key)}
                     >
                       <Link2 size={13} />
@@ -517,14 +519,14 @@ export function ConsultationForm({
             onClick={onSave}
             disabled={busy || recording}
           >
-            Save draft
+            {t("Save draft")}
           </button>
           <button
             className="primary"
             onClick={onSubmit}
             disabled={busy || recording || !canApprove(draft)}
           >
-            Approve and submit <ArrowRight size={16} />
+            {t("Approve and submit")} <ArrowRight size={16} />
           </button>
         </div>
       </footer>
