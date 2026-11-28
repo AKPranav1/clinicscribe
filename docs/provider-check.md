@@ -18,7 +18,15 @@ OpenAI, Gemini and local Ollama share the same clinical-note schema and evidence
 
 OpenAI uses Chat Completions with a strict JSON schema (length limits are removed for the request and enforced afterwards by the shared schema). It is the only provider run live; see [evaluation](evaluation.md) for results.
 
-A pasted or dictated transcript is stored as one segment with an unknown speaker. Doctor attribution cannot be established from it, so assessments are flagged and doctor prescriptions are moved to "unclear" for the doctor to confirm.
+Capture modes and speakers:
+
+- **Hands-free conversation**: Wispr Flow types both voices into one box. Preparing the form splits the text at sentence ends, applies spoken labels ("Doctor:", "मरीज़:", "Mother:"), and asks OpenAI to label the remaining sentences from their content. Those labels are stored as *suggested*. An assessment or doctor prescription that rests on a suggested speaker is flagged until the doctor confirms the field. The extraction model sees roles only, not whether they were suggested.
+- **Dictate your note**: the text is the doctor's own speech, stored as the doctor.
+- **Paste a transcript**: one segment with an unknown speaker. Assessments are flagged and doctor prescriptions are moved to "unclear".
+
+Speakers are inferred from words alone. Sentences without punctuation that run two speakers together cannot be split, and short replies ("haan", "okay") are the least reliable.
+
+Spoken corrections (`/drafts/:id/interpret-correction`, OpenAI only) turn an instruction into one proposed change to one field or medication attribute. Unclear or multi-part instructions are refused; nothing applies until the doctor previews and accepts it.
 
 The sample fixture path is separate and cannot process arbitrary transcripts. User-entered values and medication corrections are protected from regeneration.
 

@@ -33,18 +33,30 @@ fictional JSON files. Transcripts are sent to the provider you choose. The
 scores measure agreement with these cases only. They do not establish clinical
 accuracy.
 
-## OpenAI results (28 Nov 2026)
+## OpenAI results (29 Nov 2026)
 
-Live run on the 8 synthetic cases. Agreement with expected facts only; not clinical accuracy.
+Live runs with `gpt-6-luna` on the 11 synthetic cases. Agreement with expected facts only; not clinical accuracy.
 
-| Metric | `gpt-6-luna` | `gpt-4.1-mini` |
+### Extraction (`npm run eval -- --provider openai`)
+
+| Metric | 11 cases, `gpt-6-luna` | First 8 cases, `gpt-4.1-mini` |
 | --- | --- | --- |
-| Field accuracy | 97% | 84% |
+| Field accuracy | 98% | 84% |
 | Invented values | 0 | 0 |
 | Values without valid evidence | 0 | 0 |
 | Medication recall / context / dose | 100% / 100% / 100% | 100% / 100% / 100% |
 | Unexpected medications | 1 | 1 |
 
-These cases use labelled speakers. Pasted or dictated transcripts in the app have no speaker labels, so attribution checks there are stricter (see [provider check](provider-check.md)).
+Remaining misses: case 03 sometimes leaves follow-up empty, and case 08 lists diclofenac, which the patient mentioned.
 
-Remaining misses with `gpt-6-luna`: case 03 left follow-up empty, and case 08 listed an extra medication (diclofenac).
+### Speakers (`npm run eval:speakers`)
+
+Each case's labelled conversation is stripped of speakers and fed in as hands-free dictation would arrive: once as a single block, once as one insertion per turn.
+
+| Metric | One block | Per turn |
+| --- | --- | --- |
+| Sentences labelled correctly | 98% (59/60) | 98% (59/60) |
+| Labelled doctor and really the doctor | 97% | 100% |
+| Doctor sentences found | 100% | 100% |
+
+Cases 09–11 target hands-free capture: a mother answering for her child, a doctor repeating the patient's words with one-word replies, and Devanagari Hindi with the same speaker talking several times in a row. The cases are punctuated; real dictation without punctuation would score lower, because sentences are the unit of splitting.

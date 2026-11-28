@@ -11,15 +11,18 @@
 9. Acknowledge unknowns and the final review. **Approve and submit** becomes available.
 10. Submit, refresh, and show the approved visit in patient history. Earlier visits remain unchanged.
 
-## Voice and AI extraction (requires `EXTRACTION_PROVIDER=openai`)
+## Hands-free with Wispr Flow (requires `EXTRACTION_PROVIDER=openai`)
 
 1. Open **Service status** and show "OpenAI configured" for AI form extraction.
-2. Start a new consultation for a fictional patient and choose **Paste a transcript**.
-3. Click into the transcript box and dictate a fictional consultation with Wispr Flow (or paste one).
-4. Select **Prepare consultation form**. It takes about 7–10 seconds.
-5. Open **Source** links to show each value quoting the dictated text. Point out fields left empty because they were not discussed.
-6. Show that the medication is marked "unclear" with "Verify doctor attribution": dictated text has no speaker labels, so the doctor confirms who prescribed it.
-7. Review, confirm and approve as in the sample flow.
+2. Select **New consultation**. **Hands-free conversation** is preselected. Tick consent and select **Start hands-free capture**.
+3. Turn on Wispr Flow hands-free mode with the conversation box focused, and hold a short fictional consultation. Both voices are typed into the box.
+4. Select **Prepare consultation form** (about 15 seconds). The box becomes labelled turns; model-identified speakers carry a **Suggested** badge.
+5. Point out the prescription flag "Speaker identified by AI from the words alone". Confirm speakers in bulk or fix one, then confirm the medication.
+6. Open **Source** links to show each value quoting the conversation. Fields that were not discussed stay empty.
+7. Select **Correct a field by voice**, dictate "follow-up in ten days, not seven", select **Preview change**, then **Apply correction**.
+8. Review, confirm and approve as in the sample flow.
+
+**Dictate your note** is the alternative for doctors who summarise after the patient leaves: the text counts as the doctor's own words, so prescriptions are attributed without a speaker check.
 
 Additional demonstrations: create another fictional patient; save a draft and return to it; use the correction dialog to preview a replacement; demonstrate the unsaved-edits warning; open Service status to distinguish sample support from configured live services.
 

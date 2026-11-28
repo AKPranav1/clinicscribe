@@ -40,9 +40,10 @@ The complete [implementation plan](docs/superpowers/plans/2026-11-27-clinicscrib
 - [x] Capture: real pause/resume on one speech session, bulk speaker labels, and doctor corrections to recognised text with an audit trail.
 - [x] Extraction: provider errors shown to the doctor, a minimum length for evidence quotes, and partial acceptance that flags unverifiable values instead of discarding the note.
 - [x] Records: linked amendments, print/PDF, normalised Supabase tables (migration 002), and persistent sliding sessions with Supabase token refresh.
-- [x] Evaluation harness (`npm run eval`) with synthetic multilingual cases.
+- [x] Evaluation harness (`npm run eval`, `npm run eval:speakers`) with 11 synthetic multilingual cases.
 - [ ] Credentialed testing of live microphone transcription (Sarvam) and correction dictation. Live model output is tested with OpenAI only.
-- [ ] Speaker labels for pasted or dictated transcripts. They are currently one unattributed block, so prescriptions are marked "unclear" until the doctor confirms who spoke.
+- [x] Hands-free capture with Wispr Flow: one box takes both voices; preparing the form splits it into turns and suggests speakers (spoken labels such as "Doctor:" are honoured). Prescriptions or assessments resting on a suggested speaker are flagged for the doctor.
+- [x] Doctor dictation mode, recorded as the doctor's own words, and spoken corrections ("the dose is 500, not 650") previewed before they apply.
 - [ ] Execute the Supabase migrations (001 and 002) with RLS tests, and the Docker image, in a configured environment. Files and setup instructions are supplied.
 
 ## Free-first, with hosted options
@@ -59,7 +60,7 @@ See [setup and provider instructions](docs/setup.md), [demo walkthrough](docs/de
 
 ## Verification
 
-Latest local checks: **63 unit/API tests and 8 browser tests passed**, alongside lint, TypeScript, and the production build. Browser coverage includes save/reload, review gates, failed saves, draft reopening, unsaved-change protection, keyboard review, amendments, autosave, and 390/768/1440-pixel layouts.
+Latest local checks: **75 unit/API tests and 9 browser tests passed**, alongside lint, TypeScript, and the production build. Browser coverage includes save/reload, review gates, failed saves, draft reopening, unsaved-change protection, keyboard review, amendments, autosave, and 390/768/1440-pixel layouts.
 
 Run `npm run eval -- --provider fixture|openai|gemini|ollama` to score extraction on the synthetic cases in `eval/cases/` (see [evaluation limits](docs/evaluation.md)).
 
