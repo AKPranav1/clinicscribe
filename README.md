@@ -23,7 +23,7 @@ Open a fictional patient, capture a multilingual consultation, generate suggeste
 
 The stack is Next.js/TypeScript, a persistent Fastify API, and shared validated clinical-data contracts. Records use an atomic local demo file by default. Optional adapters support Supabase, Sarvam, OpenAI, Gemini, and local Ollama.
 
-The user confirmed that Round 2 builds the idea submitted in Round 1. No API subscriptions or paid infrastructure have been provisioned. Samples are labelled as prepared examples, not live recognition or live AI extraction.
+The user confirmed that Round 2 builds the idea submitted in Round 1. AI extraction runs on OpenAI (`gpt-6-luna`) when `EXTRACTION_PROVIDER=openai` and a key are set; no other paid service is provisioned. Samples are always labelled as prepared examples, not live recognition or live AI extraction.
 
 ## Build roadmap
 
@@ -41,14 +41,15 @@ The complete [implementation plan](docs/superpowers/plans/2026-11-27-clinicscrib
 - [x] Extraction: provider errors shown to the doctor, a minimum length for evidence quotes, and partial acceptance that flags unverifiable values instead of discarding the note.
 - [x] Records: linked amendments, print/PDF, normalised Supabase tables (migration 002), and persistent sliding sessions with Supabase token refresh.
 - [x] Evaluation harness (`npm run eval`) with synthetic multilingual cases.
-- [ ] Credentialed testing of microphone transcription, correction dictation, and live model output. Keys deferred at the user's request.
+- [ ] Credentialed testing of live microphone transcription (Sarvam) and correction dictation. Live model output is tested with OpenAI only.
+- [ ] Speaker labels for pasted or dictated transcripts. They are currently one unattributed block, so prescriptions are marked "unclear" until the doctor confirms who spoke.
 - [ ] Execute the Supabase migrations (001 and 002) with RLS tests, and the Docker image, in a configured environment. Files and setup instructions are supplied.
 
 ## Free-first, with hosted options
 
-The default `SPEECH_PROVIDER=none` and `EXTRACTION_PROVIDER=none` make no speech or model API requests. Use prepared samples or enter notes manually. `EXTRACTION_PROVIDER=ollama` enables a local model without hosted API charges once you install a suitable model.
+The defaults in `.env.example` (`SPEECH_PROVIDER=none`, `EXTRACTION_PROVIDER=none`) make no speech or model API requests. Use prepared samples or enter notes manually. `EXTRACTION_PROVIDER=ollama` enables a local model without hosted API charges once you install a suitable model.
 
-Hosted options remain available: `SPEECH_PROVIDER=sarvam`, `EXTRACTION_PROVIDER=openai` or `gemini`, and `APP_MODE=clinic` with Supabase. Free allowances vary by provider/account; no billing upgrade is automatic, and failed local extraction never falls back to a hosted service.
+Hosted options: `SPEECH_PROVIDER=sarvam`, `EXTRACTION_PROVIDER=openai` or `gemini`, and `APP_MODE=clinic` with Supabase. Free allowances vary by provider/account; no billing upgrade is automatic, and failed local extraction never falls back to a hosted service.
 
 ## Where to add keys later
 

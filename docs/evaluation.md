@@ -45,4 +45,6 @@ Live run on the 8 synthetic cases. Agreement with expected facts only; not clini
 | Medication recall / context / dose | 100% / 100% / 100% | 100% / 100% / 100% |
 | Unexpected medications | 1 | 1 |
 
+These cases use labelled speakers. Pasted or dictated transcripts in the app have no speaker labels, so attribution checks there are stricter (see [provider check](provider-check.md)).
+
 Remaining misses with `gpt-6-luna`: case 03 left follow-up empty, and case 08 listed an extra medication (diclofenac).
