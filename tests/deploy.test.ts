@@ -135,3 +135,30 @@ it("summarises the day: open drafts and visits approved since midnight", async (
   });
   expect(bad.statusCode).toBe(400);
 });
+
+it("logs record access and exports a patient's records", async () => {
+  const app = await setup(await tempDir());
+  const cookie = String(
+    (await demoLogin(app, "x")).headers["set-cookie"],
+  ).split(";")[0];
+  const get = (url: string) => app.inject({ url, headers: { cookie } });
+  expect((await get("/visits/visit-demo-1")).statusCode).toBe(200);
+  expect((await get("/visits/visit-demo-1/fhir")).statusCode).toBe(200);
+  const exported = await get("/patients/pt-meera/export");
+  expect(exported.headers["content-disposition"]).toContain("attachment");
+  const body = exported.json();
+  expect(body.patient.name).toBe("Meera Krishnan");
+  expect(body.visits).toHaveLength(1);
+  expect(body.fhir[0].resourceType).toBe("Bundle");
+  const log = (await get("/audit?limit=10")).json();
+  expect(log.map((e: { action: string }) => e.action)).toEqual([
+    "export-patient",
+    "export-fhir",
+    "view-visit",
+  ]);
+  expect(log[0]).toMatchObject({
+    doctorId: "doctor-demo",
+    targetId: "pt-meera",
+    patientId: "pt-meera",
+  });
+});

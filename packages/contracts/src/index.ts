@@ -221,6 +221,23 @@ export type Capabilities = {
   limits: { maxMinutes: number };
   auth: { url: string; anonKey: string } | null;
 };
+export type AuditAction =
+  | "view-draft"
+  | "view-visit"
+  | "approve"
+  | "amend"
+  | "export-fhir"
+  | "export-patient"
+  | "handout";
+/** One entry in the append-only access log. */
+export type AuditEvent = {
+  at: string;
+  clinicId: string;
+  doctorId: string;
+  action: AuditAction;
+  targetId: string;
+  patientId?: string;
+};
 /** The clinic's day: drafts still to approve, and visits approved today. */
 export type DaySummary = {
   drafts: {

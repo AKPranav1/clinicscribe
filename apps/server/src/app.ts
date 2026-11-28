@@ -40,6 +40,8 @@ import { suggestSpeakers } from "./providers/speakers";
 import { interpretCorrection } from "./providers/corrections";
 import { writeHandout } from "./providers/handout";
 import { visitToFhir } from "./fhir";
+import { FileAuditLog, SupabaseAuditLog, type AuditLog } from "./audit";
+import { dirname, join } from "node:path";
 
 export type AppOptions = {
   mode: "demo" | "clinic";
@@ -116,6 +118,10 @@ export async function createApp(options: AppOptions) {
       ? new SupabaseRepository(options.supabaseUrl!, options.supabaseAnonKey!)
       : new FileRepository(options.dataFile);
   const service = new ClinicService(repository);
+  const audit: AuditLog =
+    options.mode === "clinic"
+      ? new SupabaseAuditLog(options.supabaseUrl!, options.supabaseAnonKey!)
+      : new FileAuditLog(join(dirname(options.dataFile), "audit.jsonl"));
   if (
     options.mode === "demo" &&
     options.demoResetHours &&
@@ -374,22 +380,59 @@ export async function createApp(options: AppOptions) {
   app.get("/patients/:id", async (req) =>
     service.patient(await auth(req), (req.params as { id: string }).id),
   );
-  app.get("/patients/:id/visits", async (req) =>
-    service.visits(await auth(req), (req.params as { id: string }).id),
+  app.get("/patients/:id/visits", async (req) => {
+    const ctx = await auth(req),
+      id = (req.params as { id: string }).id,
+      visits = await service.visits(ctx, id);
+    if (visits.length)
+      await audit.record(ctx, "view-visit", `patient:${id}`, id);
+    return visits;
+  });
+  app.get("/patients/:id/export", async (req, reply) => {
+    const ctx = await auth(req),
+      id = (req.params as { id: string }).id,
+      patient = await service.patient(ctx, id),
+      visits = await service.visits(ctx, id);
+    await audit.record(ctx, "export-patient", id, id);
+    reply.header(
+      "Content-Disposition",
+      `attachment; filename="patient-${id.slice(-8)}-records.json"`,
+    );
+    return {
+      exportedAt: new Date().toISOString(),
+      patient,
+      visits,
+      fhir: visits.map((v) => visitToFhir(v, patient)),
+    };
+  });
+  app.get("/audit", async (req) =>
+    audit.list(
+      await auth(req),
+      z
+        .object({ limit: z.coerce.number().int().min(1).max(200).default(50) })
+        .parse(req.query).limit,
+    ),
   );
   app.get("/patients/:id/drafts", async (req) =>
     service.drafts(await auth(req), (req.params as { id: string }).id),
   );
-  app.get("/drafts/:id", async (req) =>
-    service.draft(await auth(req), (req.params as { id: string }).id),
-  );
-  app.get("/visits/:id", async (req) =>
-    service.visit(await auth(req), (req.params as { id: string }).id),
-  );
+  app.get("/drafts/:id", async (req) => {
+    const ctx = await auth(req),
+      draft = await service.draft(ctx, (req.params as { id: string }).id);
+    await audit.record(ctx, "view-draft", draft.id, draft.patientId);
+    return draft;
+  });
+  app.get("/visits/:id", async (req) => {
+    const ctx = await auth(req),
+      visit = await service.visit(ctx, (req.params as { id: string }).id);
+    await audit.record(ctx, "view-visit", visit.id, visit.patientId);
+    return visit;
+  });
   app.get("/visits/:id/fhir", async (req, reply) => {
     const ctx = await auth(req),
       visit = await service.visit(ctx, (req.params as { id: string }).id),
       patient = await service.patient(ctx, visit.patientId);
+    await audit.record(ctx, "export-fhir", visit.id, visit.patientId);
     reply
       .header("Content-Type", "application/fhir+json; charset=utf-8")
       .header(
@@ -413,19 +456,22 @@ export async function createApp(options: AppOptions) {
           "Patient handouts need OpenAI configured. Print the record instead.",
           503,
         );
-      return writeHandout(visit, language, openaiConfig);
+      const handout = await writeHandout(visit, language, openaiConfig);
+      await audit.record(ctx, "handout", visit.id, visit.patientId);
+      return handout;
     },
   );
-  app.post("/visits/:id/amend", async (req) =>
-    service.amend(
-      await auth(req),
-      (req.params as { id: string }).id,
-      z
+  app.post("/visits/:id/amend", async (req) => {
+    const ctx = await auth(req),
+      id = (req.params as { id: string }).id,
+      reason = z
         .object({ reason: z.string().trim().min(5).max(1000) })
         .strict()
         .parse(req.body).reason,
-    ),
-  );
+      draft = await service.amend(ctx, id, reason);
+    await audit.record(ctx, "amend", id, draft.patientId);
+    return draft;
+  });
   app.post("/consultations", async (req) =>
     service.start(
       await auth(req),
@@ -665,12 +711,15 @@ export async function createApp(options: AppOptions) {
         idempotencyKey: z.string().min(1).max(100),
       })
       .parse(req.body);
-    return service.approve(
-      await auth(req),
-      (req.params as { id: string }).id,
-      input.revision,
-      input.idempotencyKey,
-    );
+    const ctx = await auth(req),
+      visit = await service.approve(
+        ctx,
+        (req.params as { id: string }).id,
+        input.revision,
+        input.idempotencyKey,
+      );
+    await audit.record(ctx, "approve", visit.id, visit.patientId);
+    return visit;
   });
   app.post("/consultations/:id/ticket", async (req) => {
     const ctx = await auth(req),
