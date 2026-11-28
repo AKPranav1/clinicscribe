@@ -21,9 +21,9 @@ No account, API key, subscription, or Docker is required for the sample workflow
 
 Open a fictional patient, capture a multilingual consultation, generate suggested form entries, edit by keyboard or voice, approve, and reopen the saved visit. Approved visits can be printed or saved as PDF, and corrected through linked amendments that leave the original unchanged.
 
-The stack is Next.js/TypeScript, a persistent Fastify API, and shared validated clinical-data contracts. Records use an atomic local demo file by default. Optional adapters support Supabase, Sarvam, Gemini, and local Ollama.
+The stack is Next.js/TypeScript, a persistent Fastify API, and shared validated clinical-data contracts. Records use an atomic local demo file by default. Optional adapters support Supabase, Sarvam, OpenAI, Gemini, and local Ollama.
 
-The user confirmed that Round 2 builds the idea submitted in Round 1. No API subscriptions or paid infrastructure have been provisioned. Samples are labelled as prepared examples, not live recognition or live AI extraction.
+The user confirmed that Round 2 builds the idea submitted in Round 1. AI extraction runs on OpenAI (`gpt-6-luna`) when `EXTRACTION_PROVIDER=openai` and a key are set; no other paid service is provisioned. Samples are always labelled as prepared examples, not live recognition or live AI extraction.
 
 ## Build roadmap
 
@@ -34,32 +34,34 @@ The complete [implementation plan](docs/superpowers/plans/2026-11-27-clinicscrib
 - [x] Evidence-linked sample autofill, editable fields, source review, and correction previews.
 - [x] Draft saving, stale-edit protection, medication review, idempotent approval, and immutable saved visits.
 - [x] Sarvam/Gemini provider adapters, optional local Ollama extraction, and explicit provider selection.
+- [x] OpenAI extraction (`EXTRACTION_PROVIDER=openai`, default model `gpt-6-luna`), verified live on the synthetic evaluation cases.
 - [x] Unit/API tests and browser coverage for the sample workflow, reload, and unsaved edits.
 - [x] Review flow: confirmations survive saving, approval errors name each blocking field, keyboard review (Ctrl+Enter, Alt+N), autosave, and a previous-visits panel with recorded allergies.
 - [x] Capture: real pause/resume on one speech session, bulk speaker labels, and doctor corrections to recognised text with an audit trail.
 - [x] Extraction: provider errors shown to the doctor, a minimum length for evidence quotes, and partial acceptance that flags unverifiable values instead of discarding the note.
 - [x] Records: linked amendments, print/PDF, normalised Supabase tables (migration 002), and persistent sliding sessions with Supabase token refresh.
 - [x] Evaluation harness (`npm run eval`) with synthetic multilingual cases.
-- [ ] Credentialed testing of microphone transcription, correction dictation, and live model output. Keys deferred at the user's request.
+- [ ] Credentialed testing of live microphone transcription (Sarvam) and correction dictation. Live model output is tested with OpenAI only.
+- [ ] Speaker labels for pasted or dictated transcripts. They are currently one unattributed block, so prescriptions are marked "unclear" until the doctor confirms who spoke.
 - [ ] Execute the Supabase migrations (001 and 002) with RLS tests, and the Docker image, in a configured environment. Files and setup instructions are supplied.
 
 ## Free-first, with hosted options
 
-The default `SPEECH_PROVIDER=none` and `EXTRACTION_PROVIDER=none` make no speech or model API requests. Use prepared samples or enter notes manually. `EXTRACTION_PROVIDER=ollama` enables a local model without hosted API charges once you install a suitable model.
+The defaults in `.env.example` (`SPEECH_PROVIDER=none`, `EXTRACTION_PROVIDER=none`) make no speech or model API requests. Use prepared samples or enter notes manually. `EXTRACTION_PROVIDER=ollama` enables a local model without hosted API charges once you install a suitable model.
 
-Hosted options remain available: `SPEECH_PROVIDER=sarvam`, `EXTRACTION_PROVIDER=gemini`, and `APP_MODE=clinic` with Supabase. Free allowances vary by provider/account; no billing upgrade is automatic, and failed local extraction never falls back to a hosted service.
+Hosted options: `SPEECH_PROVIDER=sarvam`, `EXTRACTION_PROVIDER=openai` or `gemini`, and `APP_MODE=clinic` with Supabase. Free allowances vary by provider/account; no billing upgrade is automatic, and failed local extraction never falls back to a hosted service.
 
 ## Where to add keys later
 
-Copy [.env.example](.env.example) to a root `.env` beside `package.json`. Add `SARVAM_API_KEY`, `GEMINI_API_KEY`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY` as needed, select the corresponding provider, and restart the server. Never commit `.env` or use a Supabase service-role key.
+Copy [.env.example](.env.example) to a root `.env` beside `package.json`. Add `SARVAM_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY` as needed, select the corresponding provider, and restart the server. Never commit `.env` or use a Supabase service-role key.
 
 See [setup and provider instructions](docs/setup.md), [demo walkthrough](docs/demo-script.md), [provider capabilities](docs/provider-check.md), and [evaluation limits](docs/evaluation.md).
 
 ## Verification
 
-Latest local checks: **58 unit/API tests and 8 browser tests passed**, alongside lint, TypeScript, and the production build. Browser coverage includes save/reload, review gates, failed saves, draft reopening, unsaved-change protection, keyboard review, amendments, autosave, and 390/768/1440-pixel layouts.
+Latest local checks: **63 unit/API tests and 8 browser tests passed**, alongside lint, TypeScript, and the production build. Browser coverage includes save/reload, review gates, failed saves, draft reopening, unsaved-change protection, keyboard review, amendments, autosave, and 390/768/1440-pixel layouts.
 
-Run `npm run eval -- --provider fixture|gemini|ollama` to score extraction on the synthetic cases in `eval/cases/` (see [evaluation limits](docs/evaluation.md)).
+Run `npm run eval -- --provider fixture|openai|gemini|ollama` to score extraction on the synthetic cases in `eval/cases/` (see [evaluation limits](docs/evaluation.md)).
 
 Run `npm test`, `npm run lint`, `npm run typecheck`, `npm run test:e2e`, and `npm run build`. Browser tests use fictional records. Continuous integration runs these checks on pushes.
 

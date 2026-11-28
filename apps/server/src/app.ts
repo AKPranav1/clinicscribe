@@ -30,6 +30,7 @@ import {
 import { extractFixture, extractWithGemini } from "./providers/extraction";
 import { connectSpeech } from "./providers/speech";
 import { extractWithOllama } from "./providers/ollama";
+import { extractWithOpenAI } from "./providers/openai";
 
 export type AppOptions = {
   mode: "demo" | "clinic";
@@ -40,7 +41,9 @@ export type AppOptions = {
   geminiModel?: string;
   supabaseUrl?: string;
   supabaseAnonKey?: string;
-  extractionProvider?: "none" | "gemini" | "ollama";
+  extractionProvider?: "none" | "gemini" | "ollama" | "openai";
+  openaiKey?: string;
+  openaiModel?: string;
   ollamaUrl?: string;
   ollamaModel?: string;
   /** Keep sign-ins across restarts in this file (memory only if unset). */
@@ -57,7 +60,9 @@ export async function createApp(options: AppOptions) {
     options.extractionProvider ?? (options.geminiKey ? "gemini" : "none");
   const extractionReady =
     extractionProvider === "ollama" ||
-    (extractionProvider === "gemini" && Boolean(options.geminiKey));
+    (extractionProvider === "gemini" && Boolean(options.geminiKey)) ||
+    (extractionProvider === "openai" && Boolean(options.openaiKey));
+  const openaiModel = options.openaiModel ?? "gpt-6-luna";
   await app.register(cors, {
     origin: options.webOrigin,
     credentials: true,
@@ -412,12 +417,17 @@ export async function createApp(options: AppOptions) {
                 baseUrl: options.ollamaUrl ?? "http://127.0.0.1:11434",
                 model: options.ollamaModel ?? "qwen3:8b",
               })
-            : await extractWithGemini(
-                segments,
-                draft.noteLanguage,
-                options.geminiKey!,
-                options.geminiModel ?? "gemini-2.5-flash",
-              ))().catch((error: unknown) => {
+            : extractionProvider === "openai"
+              ? await extractWithOpenAI(segments, draft.noteLanguage, {
+                  key: options.openaiKey!,
+                  model: openaiModel,
+                })
+              : await extractWithGemini(
+                  segments,
+                  draft.noteLanguage,
+                  options.geminiKey!,
+                  options.geminiModel ?? "gemini-2.5-flash",
+                ))().catch((error: unknown) => {
         if (error instanceof DomainError) throw error;
         throw new ProviderError(
           "The AI service failed unexpectedly. Your draft is unchanged; try again or fill the form manually.",
@@ -438,7 +448,9 @@ export async function createApp(options: AppOptions) {
           ? "sample-fixture-v1"
           : extractionProvider === "ollama"
             ? `ollama:${options.ollamaModel ?? "qwen3:8b"}`
-            : (options.geminiModel ?? "gemini-2.5-flash"),
+            : extractionProvider === "openai"
+              ? `openai:${openaiModel}`
+              : (options.geminiModel ?? "gemini-2.5-flash"),
       );
     },
   );

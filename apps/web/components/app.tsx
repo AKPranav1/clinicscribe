@@ -803,7 +803,9 @@ export default function ClinicApp() {
               {capabilities.extraction
                 ? capabilities.extractionProvider === "ollama"
                   ? "Local Ollama"
-                  : "Gemini configured"
+                  : capabilities.extractionProvider === "openai"
+                    ? "OpenAI configured"
+                    : "Gemini configured"
                 : "Sample only"}
             </strong>
           </div>

@@ -41,6 +41,16 @@ OLLAMA_MODEL=qwen3:8b
 
 Keep Ollama bound to your own machine. This adapter uses `/api/chat` with a JSON schema, validates source quotes, and refuses invalid output. It does not silently send failed requests to Gemini. Paste a fictional transcript through **Paste a transcript**, or use Wispr Flow to dictate into that input. Sample consultations continue to use their labelled prepared output so the demonstration remains predictable.
 
+### Extraction: optional OpenAI
+
+```dotenv
+EXTRACTION_PROVIDER=openai
+OPENAI_API_KEY=your_key_here
+OPENAI_MODEL=gpt-6-luna
+```
+
+Uses Chat Completions with a strict JSON schema; the response is then validated and every value must quote the transcript. `gpt-4*` models run at temperature 0; other models use their default. Hosted usage is billed to your OpenAI account, so set a spending limit before sharing a live link.
+
 ### Extraction: optional Gemini
 
 ```dotenv
@@ -102,6 +112,8 @@ For an eventual hosted deployment, use HTTPS and a persistent server supporting 
 
 - Speech API: https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/realtime-streaming
 - Sarvam credits/pricing: https://docs.sarvam.ai/api/getting-started/pricing
+- OpenAI structured outputs: https://platform.openai.com/docs/guides/structured-outputs
+- OpenAI pricing: https://openai.com/api/pricing
 - Local structured output: https://docs.ollama.com/capabilities/structured-outputs
 - Gemini API pricing and data-use tiers: https://ai.google.dev/gemini-api/docs/pricing
 - Supabase plans: https://supabase.com/pricing
