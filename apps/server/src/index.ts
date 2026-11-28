@@ -2,8 +2,10 @@ import { dirname, join } from "node:path";
 import { createApp } from "./app";
 const mode = process.env.APP_MODE ?? "demo";
 const extractionProvider = process.env.EXTRACTION_PROVIDER ?? "none";
-if (!["none", "ollama", "gemini"].includes(extractionProvider))
-  throw new Error("EXTRACTION_PROVIDER must be none, ollama, or gemini");
+if (!["none", "ollama", "gemini", "openai"].includes(extractionProvider))
+  throw new Error(
+    "EXTRACTION_PROVIDER must be none, ollama, gemini, or openai",
+  );
 const speechProvider = process.env.SPEECH_PROVIDER ?? "none";
 if (!["none", "sarvam"].includes(speechProvider))
   throw new Error("SPEECH_PROVIDER must be none or sarvam");
@@ -25,7 +27,10 @@ const app = await createApp({
   geminiModel: process.env.GEMINI_MODEL,
   supabaseUrl: process.env.SUPABASE_URL,
   supabaseAnonKey: process.env.SUPABASE_ANON_KEY,
-  extractionProvider: extractionProvider as "none" | "ollama" | "gemini",
+  openaiKey: process.env.OPENAI_API_KEY,
+  openaiModel: process.env.OPENAI_MODEL,
+  extractionProvider: extractionProvider as
+    "none" | "ollama" | "gemini" | "openai",
   ollamaUrl: process.env.OLLAMA_BASE_URL,
   ollamaModel: process.env.OLLAMA_MODEL,
 });

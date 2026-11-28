@@ -199,7 +199,7 @@ export type ClinicState = {
   visits: Visit[];
 };
 export type Capabilities = {
-  extractionProvider?: "none" | "gemini" | "ollama";
+  extractionProvider?: "none" | "gemini" | "ollama" | "openai";
   mode: "demo" | "clinic";
   speech: boolean;
   extraction: boolean;
