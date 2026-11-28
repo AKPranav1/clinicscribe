@@ -20,7 +20,8 @@
     "typecheck": "node scripts/run-next.mjs typegen apps/web && tsc --noEmit && tsc --noEmit -p apps/web/tsconfig.json",
     "lint": "eslint .",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
-    "eval": "tsx --env-file-if-exists=.env apps/server/src/eval/run.ts"
+    "eval": "tsx --env-file-if-exists=.env apps/server/src/eval/run.ts",
+    "eval:speakers": "tsx --env-file-if-exists=.env apps/server/src/eval/speakers.ts"
   },
   "dependencies": {
     "@clinicscribe/contracts": "*",
